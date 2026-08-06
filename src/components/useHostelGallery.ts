@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore/lite';
 import { getFirestoreDb } from '../lib/firebase';
 
 export interface HostelPhotoItem {
@@ -25,31 +25,45 @@ export function useHostelGallery(hostelId: string): UseHostelGalleryResult {
 
   useEffect(() => {
     let isMounted = true;
+    let refreshTimer: number | undefined;
 
     async function loadGallery() {
-      setLoading(true);
-      setError('');
-      setPhotos(null);
-      setHasRemoteGallery(false);
+      if (!hostelId) {
+        if (isMounted) {
+          setLoading(false);
+          setPhotos(null);
+          setHasRemoteGallery(false);
+        }
+        return;
+      }
+
+      if (isMounted) {
+        setLoading(true);
+        setError('');
+        setPhotos(null);
+        setHasRemoteGallery(false);
+      }
 
       try {
         const snapshot = await getDoc(doc(getFirestoreDb(), 'hostel_galleries', hostelId));
+        if (!isMounted) return;
+
         if (snapshot.exists()) {
           const data = snapshot.data();
           if (data && Array.isArray(data.photoGallery)) {
-            if (isMounted) {
-              setPhotos(data.photoGallery as HostelPhotoItem[]);
-              setHasRemoteGallery(true);
-            }
-          } else if (isMounted) {
+            setPhotos(data.photoGallery as HostelPhotoItem[]);
+            setHasRemoteGallery(true);
+          } else {
             setPhotos([]);
             setHasRemoteGallery(true);
           }
+        } else {
+          setPhotos([]);
+          setHasRemoteGallery(false);
         }
       } catch (err) {
-        if (isMounted) {
-          setError(err instanceof Error ? err.message : 'Unable to load remote gallery.');
-        }
+        if (!isMounted) return;
+        setError(err instanceof Error ? err.message : 'Unable to load remote gallery.');
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -57,16 +71,16 @@ export function useHostelGallery(hostelId: string): UseHostelGalleryResult {
       }
     }
 
-    if (hostelId) {
-      loadGallery();
-    } else {
-      setLoading(false);
-      setPhotos(null);
-      setHasRemoteGallery(false);
-    }
+    loadGallery();
+    refreshTimer = window.setInterval(() => {
+      void loadGallery();
+    }, 10000);
 
     return () => {
       isMounted = false;
+      if (refreshTimer) {
+        window.clearInterval(refreshTimer);
+      }
     };
   }, [hostelId]);
 

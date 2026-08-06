@@ -6,7 +6,6 @@ import AppImage from '../../../components/ui/AppImage';
 import Icon from '../../../components/ui/AppIcon';
 import Link from 'next/link';
 import { getAllHostels, type HostelData } from '../../../lib/hostelData';
-import { HostelListingImage } from '../../../components/HostelGallery';
 
 type RoomStatus = 'available' | 'soon_available' | 'full';
 type FilterType = 'All' | 'Self-Contained' | 'Shared' | 'Available' | 'Near Campus';
@@ -49,7 +48,9 @@ const HostelListingsSection: React.FC = () => {
     }
   }, [searchParams]);
 
-  const filtered = hostels.filter((h: HostelData) => {
+  const visibleHostels = hostels.filter((h: HostelData) => h.subscription_status !== 'lapsed');
+
+  const filtered = visibleHostels.filter((h: HostelData) => {
     if (activeFilter === 'All') return true;
     if (activeFilter === 'Self-Contained') return h.self_contained;
     if (activeFilter === 'Shared') return !h.self_contained;
@@ -107,10 +108,11 @@ const HostelListingsSection: React.FC = () => {
               >
                 {/* Image */}
                 <div className="relative aspect-[4/3] overflow-hidden">
-                  <HostelListingImage
-                    hostelId={hostel.id}
-                    fallbackSrc={hostel.img}
-                    fallbackAlt={hostel.imgAlt}
+                  <AppImage
+                    src={hostel.img}
+                    alt={hostel.imgAlt}
+                    fill
+                    className="card-img object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-navy/50 via-transparent to-transparent opacity-70" />
 
