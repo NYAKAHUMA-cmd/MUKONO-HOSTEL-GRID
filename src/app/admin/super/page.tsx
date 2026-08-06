@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Icon from '../../../components/ui/AppIcon';
 import AdminGuard from '../../../components/AdminGuard';
 import { signOutAdmin } from '../../../lib/adminAuth';
-import { addHostel, getAllHostels, type HostelData } from '../../../lib/hostelData';
+import { getAllHostels, type HostelData } from '../../../lib/hostelData';
 
 type SuperAdminRole = 'super_admin' | 'hostel_admin';
 
@@ -34,17 +34,46 @@ export default function SuperAdminPage() {
   ]);
   const [hostelName, setHostelName] = useState('');
   const [role, setRole] = useState<SuperAdminRole>('hostel_admin');
-  const [hostelId, setHostelId] = useState(() => getAllHostels()[0]?.id ?? '');
+  const [hostelId, setHostelId] = useState('');
   const [showStatus, setShowStatus] = useState(false);
   const [formMessage, setFormMessage] = useState('');
   const [generatedCredentials, setGeneratedCredentials] = useState<{ username: string; password: string; hostelName: string } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadHostels() {
+      try {
+        const response = await fetch('/api/hostels/all', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error('Unable to load hostels');
+        }
+        const nextHostels = (await response.json()) as HostelData[];
+        if (!cancelled) {
+          setHostels(nextHostels);
+          setHostelId((current) => current || nextHostels[0]?.id || '');
+        }
+      } catch {
+        if (!cancelled) {
+          setHostels(getAllHostels());
+          setHostelId((current) => current || getAllHostels()[0]?.id || '');
+        }
+      }
+    }
+
+    void loadHostels();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSignOut = () => {
     signOutAdmin();
     router.replace('/admin/login');
   };
 
-  const handleCreateAdmin = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleCreateAdmin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const trimmedHostelName = hostelName.trim();
@@ -55,48 +84,68 @@ export default function SuperAdminPage() {
 
     const generatedUsername = generateUsername(trimmedHostelName);
     const generatedPassword = generatePassword();
-    const newHostel = addHostel({
-      name: trimmedHostelName,
-      price_min: 150000,
-      price_max: 220000,
-      self_contained: role === 'hostel_admin' ? false : true,
-      distance_from_campus_minutes: 8,
-      room_status: 'available',
-      verified: true,
-      safety: {
-        fence: true,
-        cctv: role === 'hostel_admin' ? false : true,
-        guard: role === 'hostel_admin' ? false : true,
-        gate_curfew: true,
-        curfew_time: '10:00 PM',
-      },
-      img: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=800&q=80',
-      imgAlt: `${trimmedHostelName} hostel listing`,
-      contact: '+256700000000',
-      walkDistance: '8 min walk from UCU campus',
-      houseRules: 'No visitors after 10pm. Respect quiet hours. Keep shared spaces clean.',
-      mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=0.3476,32.9053',
-      gpsPin: '0.3476, 32.9053',
-      phone: '+256700000000',
-      whatsapp: '+256700000000',
-      subscription_status: 'trial',
-      trial_start_date: new Date().toISOString().slice(0, 10),
-      subscription_expiry_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10),
-    });
 
-    const newAdmin: AdminUser = {
-      id: `a${admins.length + 1}`,
-      username: generatedUsername,
-      role,
-      hostelId: role === 'hostel_admin' ? newHostel.id : undefined,
-    };
+    try {
+      const response = await fetch('/api/hostels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedHostelName,
+          price_min: 150000,
+          price_max: 220000,
+          self_contained: role === 'hostel_admin' ? false : true,
+          distance_from_campus_minutes: 8,
+          room_status: 'available',
+          verified: true,
+          safety: {
+            fence: true,
+            cctv: role === 'hostel_admin' ? false : true,
+            guard: role === 'hostel_admin' ? false : true,
+            gate_curfew: true,
+            curfew_time: '10:00 PM',
+          },
+          img: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=800&q=80',
+          imgAlt: `${trimmedHostelName} hostel listing`,
+          contact: '+256700000000',
+          walkDistance: '8 min walk from UCU campus',
+          priceLabel: 'UGX 150,000',
+          priceRange: '– 220,000 / month',
+          roomType: role === 'hostel_admin' ? 'Shared' : 'Self-contained',
+          statusLabel: 'Rooms Available',
+          mainImage: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=1200&q=80',
+          photoGallery: [],
+          houseRules: 'No visitors after 10pm. Respect quiet hours. Keep shared spaces clean.',
+          mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=0.3476,32.9053',
+          gpsPin: '0.3476,32.9053',
+          phone: '+256700000000',
+          whatsapp: '256700000000',
+          subscription_status: 'trial',
+          trial_start_date: new Date().toISOString().slice(0, 10),
+          subscription_expiry_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10),
+        }),
+      });
 
-    setAdmins((current) => [...current, newAdmin]);
-    setHostels(getAllHostels());
-    setHostelId(role === 'hostel_admin' ? newHostel.id : (getAllHostels()[0]?.id ?? ''));
-    setHostelName('');
-    setGeneratedCredentials({ username: generatedUsername, password: generatedPassword, hostelName: trimmedHostelName });
-    setFormMessage(`Created ${trimmedHostelName} and generated credentials.`);
+      if (!response.ok) {
+        throw new Error('Unable to create hostel');
+      }
+
+      const newHostel = (await response.json()) as HostelData;
+      const newAdmin: AdminUser = {
+        id: `a${admins.length + 1}`,
+        username: generatedUsername,
+        role,
+        hostelId: role === 'hostel_admin' ? newHostel.id : undefined,
+      };
+
+      setAdmins((current) => [...current, newAdmin]);
+      setHostels((current) => [...current, newHostel]);
+      setHostelId(role === 'hostel_admin' ? newHostel.id : (hostels[0]?.id ?? ''));
+      setHostelName('');
+      setGeneratedCredentials({ username: generatedUsername, password: generatedPassword, hostelName: trimmedHostelName });
+      setFormMessage(`Created ${trimmedHostelName} and generated credentials.`);
+    } catch {
+      setFormMessage('Unable to create hostel right now.');
+    }
   };
 
   return (

@@ -8,7 +8,6 @@ import Icon from '../../../components/ui/AppIcon';
 import AdminGuard from '../../../components/AdminGuard';
 import { signOutAdmin, getAdminAuth } from '../../../lib/adminAuth';
 import { getHostelById, type HostelData } from '../../../lib/hostelData';
-import { fetchHostelPhotoGallery, saveHostelPhotoGallery } from '../../../lib/hostelFirestore';
 
 const statusColors: Record<'trial' | 'active' | 'lapsed', string> = {
   trial: 'bg-ochre/15 text-ochre border-ochre/30',
@@ -149,30 +148,37 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const loadHostel = async () => {
       const auth = getAdminAuth();
-      let currentHostel: HostelData | null = null;
-
-      if (auth?.role === 'hostel_admin' && auth.hostelId) {
-        currentHostel = getHostelById(auth.hostelId);
-      }
-
-      if (!currentHostel) {
-        currentHostel = getHostelById('h1');
-      }
-
-      if (!currentHostel) {
-        return;
-      }
-
-      setHostel(currentHostel);
-      setPhotos(mapHostelGalleryToPhotos(currentHostel.photoGallery));
+      const preferredId = auth?.role === 'hostel_admin' ? auth.hostelId : undefined;
 
       try {
-        const firestorePhotos = await fetchHostelPhotoGallery(currentHostel.id);
-        if (firestorePhotos?.length) {
-          setPhotos(mapHostelGalleryToPhotos(firestorePhotos));
+        const endpoint = preferredId ? `/api/hostels/${preferredId}` : '/api/hostels/all';
+        const response = await fetch(endpoint, { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error('Unable to load hostel data');
         }
+
+        const payload = await response.json();
+        const currentHostel = Array.isArray(payload) ? payload[0] : (payload as HostelData);
+
+        if (!currentHostel) {
+          return;
+        }
+
+        setHostel(currentHostel);
+        // Prefer server-side photos array (Supabase) or fall back to in-repo photoGallery
+        const serverPhotos = (currentHostel as any).photos ?? currentHostel.photoGallery ?? [];
+        setPhotos(mapHostelGalleryToPhotos(
+          Array.isArray(serverPhotos)
+            ? serverPhotos.map((src: string, idx: number) => ({ id: `${currentHostel.id}-p${idx + 1}`, src, alt: '' }))
+            : []
+        ));
       } catch (error) {
-        console.warn('Unable to load remote photo gallery', error);
+        const fallbackHostel = getHostelById(preferredId ?? 'h1');
+        if (fallbackHostel) {
+          setHostel(fallbackHostel);
+          setPhotos(mapHostelGalleryToPhotos(fallbackHostel.photoGallery));
+        }
+        console.warn('Unable to load hostel from API', error);
       }
     };
 
@@ -203,11 +209,32 @@ export default function AdminDashboardPage() {
   ];
 
   const handleSaveListing = async () => {
+    if (!hostel) return;
+
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 800));
-    setSaving(false);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
+    try {
+      const response = await fetch(`/api/hostels/${hostel.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...hostel,
+          photoGallery: hostel.photoGallery ?? [],
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Unable to save listing');
+      }
+
+      const updatedHostel = (await response.json()) as HostelData;
+      setHostel(updatedHostel);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Unable to save listing.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAcknowledge = (id: string) => {
@@ -217,14 +244,33 @@ export default function AdminDashboardPage() {
   };
 
   const handleRenew = async () => {
+    if (!hostel) return;
+
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 900));
-    setHostel((prev) => ({
-      ...prev,
-      subscription_status: 'active',
-      subscription_expiry_date: addMonths(new Date().toISOString().split('T')[0], 4),
-    }));
-    setSaving(false);
+    try {
+      const nextExpiry = addMonths(new Date().toISOString().split('T')[0], 4);
+      const response = await fetch(`/api/hostels/${hostel.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...hostel,
+          subscription_status: 'active',
+          subscription_expiry_date: nextExpiry,
+          photoGallery: hostel.photoGallery ?? [],
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Unable to renew subscription');
+      }
+
+      const updatedHostel = (await response.json()) as HostelData;
+      setHostel(updatedHostel);
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'Unable to renew subscription.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDeletePhoto = async (id: string) => {
@@ -249,7 +295,14 @@ export default function AdminDashboardPage() {
     );
 
     try {
-      await saveHostelPhotoGallery(hostel.id, nextPhotos.map((photo) => ({ id: photo.id, src: photo.url, alt: photo.alt })));
+      // Persist photos to Supabase via API
+      const resp = await fetch(`/api/hostels/${hostel.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photos: nextPhotos.map((photo) => photo.url) }),
+      });
+
+      if (!resp.ok) throw new Error('Failed to save photos');
     } catch (error) {
       setPhotos(previousPhotos);
       setHostel((prev) =>
@@ -303,7 +356,14 @@ export default function AdminDashboardPage() {
             }
           : prev
       );
-      await saveHostelPhotoGallery(hostel.id, nextPhotos.map((photo) => ({ id: photo.id, src: photo.url, alt: photo.alt })));
+      // Persist photos to Supabase via API (photos is an array of URLs)
+      const resp = await fetch(`/api/hostels/${hostel.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photos: nextPhotos.map((photo) => photo.url) }),
+      });
+
+      if (!resp.ok) throw new Error('Failed to save photos');
       setSelectedFile(null);
       setPhotoAlt('');
     } catch (error) {

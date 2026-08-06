@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import AppImage from '../../../components/ui/AppImage';
 import Icon from '../../../components/ui/AppIcon';
 import Link from 'next/link';
-import { getAllHostels, type HostelData } from '../../../lib/hostelData';
+import type { HostelData } from '../../../lib/hostelData';
 
 type RoomStatus = 'available' | 'soon_available' | 'full';
 type FilterType = 'All' | 'Self-Contained' | 'Shared' | 'Available' | 'Near Campus';
@@ -24,10 +24,12 @@ function formatPrice(n: number): string {
 
 const HostelListingsSection: React.FC = () => {
   const searchParams = useSearchParams();
-  const hostels = getAllHostels();
+  const [hostels, setHostels] = useState<HostelData[]>([]);
   const [activeFilter, setActiveFilter] = useState<FilterType>('All');
   const sectionRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -47,6 +49,40 @@ const HostelListingsSection: React.FC = () => {
       setActiveFilter('All');
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadHostels() {
+      try {
+        setLoading(true);
+        setError('');
+        const response = await fetch('/api/hostels', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error('Unable to load hostels.');
+        }
+        const nextHostels = (await response.json()) as HostelData[];
+        if (!cancelled) {
+          setHostels(nextHostels);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Unable to load hostels.');
+          setHostels([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadHostels();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const visibleHostels = hostels.filter((h: HostelData) => h.subscription_status !== 'lapsed');
 
@@ -96,9 +132,13 @@ const HostelListingsSection: React.FC = () => {
           </div>
         </div>
 
-        {/* Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 stagger-children">
-          {filtered.map((hostel, i) => {
+        {loading ? (
+          <div className="py-16 text-center text-graphite">Loading hostels...</div>
+        ) : error ? (
+          <div className="py-16 text-center text-red-600">{error}</div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 stagger-children">
+            {filtered.map((hostel, i) => {
             const status = statusConfig[hostel.room_status];
             return (
               <div
@@ -190,10 +230,11 @@ const HostelListingsSection: React.FC = () => {
                 </Link>
               </div>
             );
-          })}
-        </div>
+            })}
+          </div>
+        )}
 
-        {filtered.length === 0 && (
+        {!loading && !error && filtered.length === 0 && (
           <div className="text-center py-20">
             <Icon name="MagnifyingGlassIcon" size={40} className="text-graphite-faint mx-auto mb-4" />
             <p className="text-graphite font-medium">No hostels match your filters.</p>

@@ -3,14 +3,28 @@ import Link from 'next/link';
 import AppImage from '../../../components/ui/AppImage';
 import Icon from '../../../components/ui/AppIcon';
 import Footer from '../../../components/Footer';
-import { getHostelById } from '../../../lib/hostelData';
+import { getHostelById, type HostelData } from '../../../lib/hostelData';
 import HostelReportForm from './HostelReportForm';
 import { HostelGalleryThumbnails } from '../../../components/HostelGallery';
 import { notFound } from 'next/navigation';
 
+async function fetchHostelById(id: string): Promise<HostelData | null> {
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://127.0.0.1:4028');
+
+  try {
+    const response = await fetch(`${baseUrl}/api/hostels/${id}`, { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error('Hostel not found');
+    }
+    return (await response.json()) as HostelData;
+  } catch {
+    return getHostelById(id);
+  }
+}
+
 export default async function HostelDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const hostel = getHostelById(id);
+  const hostel = await fetchHostelById(id);
 
   if (!hostel) {
     notFound();
