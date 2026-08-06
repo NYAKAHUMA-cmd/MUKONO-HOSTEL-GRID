@@ -1,29 +1,36 @@
 const fs = require('fs');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env.local') });
 
-function loadEnv(envPath = '.env.local'){
-  const p = path.resolve(envPath);
-  if(!fs.existsSync(p)) return;
-  const src = fs.readFileSync(p,'utf8');
-  src.split(/\r?\n/).forEach(line=>{
-    if(!line) return;
-    const t = line.trim();
-    if(t.startsWith('#')) return;
-    const i = t.indexOf('=');
-    if(i>-1){
-      const k = t.slice(0,i).trim();
-      let v = t.slice(i+1);
-      if(v.startsWith('"') && v.endsWith('"')) v = v.slice(1,-1);
-      process.env[k]=v;
-    }
-  });
+function parseDotEnv(filePath) {
+  try {
+    const src = fs.readFileSync(filePath, 'utf8');
+    const out = {};
+    src.split(/\r?\n/).forEach((line) => {
+      if (!line) return;
+      const t = line.trim();
+      if (!t || t.startsWith('#')) return;
+      const i = t.indexOf('=');
+      if (i > -1) {
+        const k = t.slice(0, i).trim();
+        let v = t.slice(i + 1);
+        if (v.startsWith('"') && v.endsWith('"')) v = v.slice(1, -1);
+        out[k] = v;
+      }
+    });
+    return out;
+  } catch (err) {
+    return {};
+  }
 }
 
 async function run(){
-  loadEnv();
-  const SUPABASE_URL = process.env.SUPABASE_URL;
-  const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const parsed = parseDotEnv(path.resolve(__dirname, '../.env.local'));
+  const SUPABASE_URL = parsed.SUPABASE_URL || process.env.SUPABASE_URL;
+  const SUPABASE_KEY = parsed.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  console.log('Loaded SUPABASE_URL:', SUPABASE_URL ? SUPABASE_URL.slice(0,40) + '...' : null);
+  console.log('Loaded SUPABASE_KEY length:', SUPABASE_KEY ? SUPABASE_KEY.length : null);
   if(!SUPABASE_URL || !SUPABASE_KEY){
     console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local');
     process.exit(1);
