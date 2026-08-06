@@ -36,12 +36,18 @@ export default function AppImage({
     fallbackSrc = '/assets/images/no_image.png',
     ...props
 }: AppImageProps) {
-    const [imageSrc, setImageSrc] = useState(src);
+    const effectiveSrc = src || fallbackSrc;
+    const [imageSrc, setImageSrc] = useState<string>(effectiveSrc);
     const [isLoading, setIsLoading] = useState(true);
     const [hasError, setHasError] = useState(false);
 
-    const isExternal = imageSrc.startsWith('http://') || imageSrc.startsWith('https://');
-    const isLocal = imageSrc.startsWith('/') || imageSrc.startsWith('./') || imageSrc.startsWith('data:');
+    React.useEffect(() => {
+        setImageSrc(effectiveSrc);
+    }, [effectiveSrc]);
+
+    const resolvedSrc = imageSrc || fallbackSrc;
+    const isExternal = resolvedSrc.startsWith('http://') || resolvedSrc.startsWith('https://');
+    const isLocal = resolvedSrc.startsWith('/') || resolvedSrc.startsWith('./') || resolvedSrc.startsWith('data:');
 
     const handleError = () => {
         if (!hasError && imageSrc !== fallbackSrc) {
@@ -67,7 +73,7 @@ export default function AppImage({
             return (
                 <div className={`relative ${className}`} style={{ width: width || '100%', height: height || '100%' }}>
                     <img
-                        src={imageSrc}
+                        src={resolvedSrc}
                         alt={alt}
                         className={`${commonClassName} absolute inset-0 w-full h-full object-cover`}
                         onError={handleError}
@@ -82,7 +88,7 @@ export default function AppImage({
 
         return (
             <img
-                src={imageSrc}
+                src={resolvedSrc}
                 alt={alt}
                 className={commonClassName}
                 onError={handleError}
@@ -95,8 +101,8 @@ export default function AppImage({
     }
 
     const imageProps = {
-        src: imageSrc,
-        alt,
+        src: resolvedSrc,
+        alt: alt ?? 'Image',
         className: commonClassName,
         priority,
         quality,

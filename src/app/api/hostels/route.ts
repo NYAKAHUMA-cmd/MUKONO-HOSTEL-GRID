@@ -3,9 +3,24 @@ import { addHostel, hostelData, type HostelData } from '../../../lib/hostelData'
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured, getFirebaseAdminAuth } from '../../../lib/firebaseAdmin';
 
+const defaultSafety: HostelData['safety'] = {
+  fence: false,
+  cctv: false,
+  guard: false,
+  gate_curfew: false,
+  curfew_time: 'No curfew',
+};
+
 function toHostelPayload(doc: { id: string; data: () => Record<string, unknown> }) {
   const data = doc.data() as Partial<HostelData>;
   return { id: doc.id, ...data } as HostelData & { id: string };
+}
+
+function normalizeSafety<T extends Partial<HostelData>>(hostel: T): T & { safety: HostelData['safety'] } {
+  return {
+    ...hostel,
+    safety: { ...defaultSafety, ...(hostel.safety ?? {}) },
+  } as T & { safety: HostelData['safety'] };
 }
 
 async function listHostels(includeLapsed = false) {
@@ -13,7 +28,7 @@ async function listHostels(includeLapsed = false) {
   if (!supabase) {
     return hostelData
       .filter((hostel) => includeLapsed || hostel.subscription_status !== 'lapsed')
-      .map((hostel) => ({ ...hostel }));
+      .map((hostel) => normalizeSafety(hostel));
   }
 
   const { data, error } = await supabase
@@ -25,7 +40,9 @@ async function listHostels(includeLapsed = false) {
   }
 
   const hostels = (data ?? []) as any[];
-  return hostels.filter((hostel) => includeLapsed || hostel.subscription_status !== 'lapsed');
+  return hostels
+    .filter((hostel) => includeLapsed || hostel.subscription_status !== 'lapsed')
+    .map((hostel) => normalizeSafety(hostel));
 }
 
 export async function GET() {

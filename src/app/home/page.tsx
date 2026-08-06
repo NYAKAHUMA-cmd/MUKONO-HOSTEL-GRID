@@ -18,6 +18,7 @@ export default function HomePage() {
               width={36}
               height={36}
               className="object-contain"
+              style={{ width: 'auto', height: 'auto' }}
             />
             <div className="hidden sm:block">
               <div className="font-display text-white text-sm font-bold">Mukono Hostel Grid</div>

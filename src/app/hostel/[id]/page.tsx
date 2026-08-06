@@ -30,6 +30,14 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
     notFound();
   }
 
+  const safety = hostel.safety ?? {
+    fence: false,
+    cctv: false,
+    guard: false,
+    gate_curfew: false,
+    curfew_time: 'No curfew',
+  };
+
   return (
     <main className="min-h-screen bg-cream text-navy">
       <div className="border-b border-navy/10 bg-white/90">
@@ -98,10 +106,10 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[
-                    { label: 'Fenced compound', icon: 'HomeIcon', enabled: hostel.safety.fence },
-                    { label: 'CCTV surveillance', icon: 'VideoCameraIcon', enabled: hostel.safety.cctv },
-                    { label: 'Security guard', icon: 'ShieldCheckIcon', enabled: hostel.safety.guard },
-                    { label: `Gate curfew (${hostel.safety.curfew_time})`, icon: 'ClockIcon', enabled: hostel.safety.gate_curfew },
+                    { label: 'Fenced compound', icon: 'HomeIcon', enabled: safety.fence },
+                    { label: 'CCTV surveillance', icon: 'VideoCameraIcon', enabled: safety.cctv },
+                    { label: 'Security guard', icon: 'ShieldCheckIcon', enabled: safety.guard },
+                    { label: `Gate curfew (${safety.curfew_time})`, icon: 'ClockIcon', enabled: safety.gate_curfew },
                   ].map((feature) => (
                     <div key={feature.label} className="rounded-3xl border border-navy/10 bg-cream px-4 py-4">
                       <div className="flex items-center gap-3 text-sm font-semibold text-navy">
