@@ -49,6 +49,10 @@ export default function SuperAdminPage() {
   const [boostUpdatingHostelId, setBoostUpdatingHostelId] = useState<string | null>(null);
   const [pipelineMessage, setPipelineMessage] = useState('');
   const [boostMessage, setBoostMessage] = useState('');
+  const [pendingDeleteHostelId, setPendingDeleteHostelId] = useState<string | null>(null);
+  const [deletingHostelId, setDeletingHostelId] = useState<string | null>(null);
+  const [deleteMessage, setDeleteMessage] = useState('');
+  const [deleteError, setDeleteError] = useState('');
   const [formMessage, setFormMessage] = useState('');
   const [generatedCredentials, setGeneratedCredentials] = useState<{ username: string; password: string; hostelName: string } | null>(null);
 
@@ -195,6 +199,7 @@ export default function SuperAdminPage() {
     // This toggle immediately applies the premium placement flag to the hostel.
     setBoostUpdatingHostelId(hostelId);
     setBoostMessage('');
+    setDeleteMessage('');
 
     try {
       const response = await fetch(`/api/hostels/${encodeURIComponent(hostelId)}`, {
@@ -216,6 +221,38 @@ export default function SuperAdminPage() {
     } finally {
       setBoostUpdatingHostelId(null);
     }
+  };
+
+  const handleDeleteHostel = async (hostel: HostelData) => {
+    setDeletingHostelId(hostel.id);
+    setDeleteError('');
+    setDeleteMessage('');
+
+    try {
+      const response = await fetch(`/api/hostels/${encodeURIComponent(hostel.id)}`, {
+        method: 'DELETE',
+      });
+
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload?.error || 'Unable to delete hostel');
+      }
+
+      setHostels((current) => current.filter((item) => item.id !== hostel.id));
+      setHostelId((current) => (current === hostel.id ? currentHostelIdAfterRemoval(current, hostel.id) : current));
+      setPendingDeleteHostelId(null);
+      setDeleteMessage(`${hostel.name} was deleted successfully.`);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Unable to delete hostel.');
+    } finally {
+      setDeletingHostelId(null);
+    }
+  };
+
+  const currentHostelIdAfterRemoval = (currentId: string, removedId: string) => {
+    if (currentId !== removedId) return currentId;
+    const remainingHostel = hostels.find((item) => item.id !== removedId);
+    return remainingHostel?.id ?? '';
   };
 
   return (
@@ -460,23 +497,71 @@ export default function SuperAdminPage() {
           </div>
 
           <div className="mt-6 space-y-4">
+            {deleteMessage ? (
+              <div className="rounded-3xl border border-teal/20 bg-teal-50 px-4 py-3 text-sm text-teal-700">
+                {deleteMessage}
+              </div>
+            ) : null}
+            {deleteError ? (
+              <div className="rounded-3xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {deleteError}
+              </div>
+            ) : null}
             {hostels.map((hostel) => (
-              <div key={hostel.id} className="rounded-3xl border border-navy/10 bg-cream p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-semibold text-navy">{hostel.name}</p>
-                  <p className="text-graphite text-sm">{hostel.walkDistance}</p>
-                  <span className={`inline-flex rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] ${hostel.is_boosted ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
-                    {hostel.is_boosted ? 'Premium' : 'Standard'}
-                  </span>
+              <div key={hostel.id} className="rounded-3xl border border-navy/10 bg-cream p-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="font-semibold text-navy">{hostel.name}</p>
+                    <p className="text-graphite text-sm">{hostel.walkDistance}</p>
+                    <span className={`inline-flex rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] ${hostel.is_boosted ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
+                      {hostel.is_boosted ? 'Premium' : 'Standard'}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <button
+                      type="button"
+                      onClick={() => handleBoostToggle(hostel.id, !hostel.is_boosted)}
+                      disabled={boostUpdatingHostelId === hostel.id || deletingHostelId === hostel.id}
+                      className="rounded-3xl bg-navy px-4 py-3 text-xs font-bold uppercase tracking-[0.24em] text-white transition hover:bg-navy-mid disabled:cursor-not-allowed disabled:bg-navy/40"
+                    >
+                      {boostUpdatingHostelId === hostel.id ? 'Saving...' : hostel.is_boosted ? 'Remove boost' : 'Boost listing'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingDeleteHostelId(hostel.id)}
+                      disabled={deletingHostelId === hostel.id}
+                      className="rounded-3xl border border-red-200 bg-white px-4 py-3 text-xs font-bold uppercase tracking-[0.24em] text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleBoostToggle(hostel.id, !hostel.is_boosted)}
-                  disabled={boostUpdatingHostelId === hostel.id}
-                  className="rounded-3xl bg-navy px-4 py-3 text-xs font-bold uppercase tracking-[0.24em] text-white transition hover:bg-navy-mid disabled:cursor-not-allowed disabled:bg-navy/40"
-                >
-                  {boostUpdatingHostelId === hostel.id ? 'Saving...' : hostel.is_boosted ? 'Remove boost' : 'Boost listing'}
-                </button>
+
+                {pendingDeleteHostelId === hostel.id ? (
+                  <div className="mt-4 rounded-3xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                    <p>
+                      Delete <span className="font-semibold">{hostel.name}</span>? This action is permanent and will remove related interest requests and reports.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteHostel(hostel)}
+                        disabled={deletingHostelId === hostel.id}
+                        className="rounded-3xl bg-red-600 px-4 py-3 text-xs font-bold uppercase tracking-[0.24em] text-white transition hover:bg-red-700 disabled:opacity-50"
+                      >
+                        {deletingHostelId === hostel.id ? 'Deleting...' : 'Yes, delete'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDeleteHostelId(null)}
+                        className="rounded-3xl border border-red-200 bg-white px-4 py-3 text-xs font-bold uppercase tracking-[0.24em] text-red-700 transition hover:bg-red-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>

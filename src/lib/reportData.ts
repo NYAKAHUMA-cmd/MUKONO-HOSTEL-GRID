@@ -62,3 +62,11 @@ export function addReport(report: Omit<ReportItem, 'id' | 'created_at' | 'resolv
   reports.unshift(newReport);
   return newReport;
 }
+
+export function deleteReportsByHostelId(hostelId: string) {
+  for (let i = reports.length - 1; i >= 0; i -= 1) {
+    if (reports[i].hostelId === hostelId) {
+      reports.splice(i, 1);
+    }
+  }
+}

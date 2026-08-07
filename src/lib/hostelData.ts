@@ -42,6 +42,155 @@ export interface HostelData {
   is_boosted: boolean;
 }
 
+const defaultSafety: SafetyFeatures = {
+  fence: false,
+  cctv: false,
+  guard: false,
+  gate_curfew: false,
+  curfew_time: 'No curfew',
+};
+
+function toString(value: unknown) {
+  return typeof value === 'string' ? value : '';
+}
+
+function toNumber(value: unknown) {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+function toBoolean(value: unknown) {
+  return typeof value === 'boolean' ? value : false;
+}
+
+function parseGpsPin(value: unknown, latitude: unknown, longitude: unknown) {
+  if (typeof value === 'string' && value.trim() !== '') {
+    return value;
+  }
+  if (typeof latitude === 'number' && typeof longitude === 'number') {
+    return `${latitude},${longitude}`;
+  }
+  if (typeof latitude === 'string' && typeof longitude === 'string' && latitude.trim() !== '' && longitude.trim() !== '') {
+    return `${latitude},${longitude}`;
+  }
+  if (typeof value === 'string') {
+    const match = value.match(/@?(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+    if (match) return `${match[1]},${match[2]}`;
+  }
+  return '';
+}
+
+export function normalizeHostelRecord(hostel: Record<string, unknown>): HostelData {
+  const safetySource = (hostel.safety as Record<string, unknown> | undefined) ?? {};
+  const safety = {
+    ...defaultSafety,
+    ...safetySource,
+    fence: typeof hostel.fence === 'boolean' ? hostel.fence : defaultSafety.fence,
+    cctv: typeof hostel.cctv === 'boolean' ? hostel.cctv : defaultSafety.cctv,
+    guard: typeof hostel.guard === 'boolean' ? hostel.guard : defaultSafety.guard,
+    gate_curfew: typeof hostel.gate_curfew === 'boolean' ? hostel.gate_curfew : defaultSafety.gate_curfew,
+    curfew_time:
+      typeof safetySource.curfew_time === 'string'
+        ? safetySource.curfew_time
+        : typeof hostel.curfew_time === 'string'
+        ? hostel.curfew_time
+        : defaultSafety.curfew_time,
+  } as SafetyFeatures;
+
+  const rawPhotos = Array.isArray(hostel.photos) ? hostel.photos.filter((item): item is string => typeof item === 'string') : [];
+  const photoGallery = rawPhotos.length
+    ? rawPhotos.map((src, idx) => ({ id: `${hostel.id ?? 'hostel'}-p${idx + 1}`, src, alt: '' }))
+    : Array.isArray(hostel.photoGallery)
+    ? (hostel.photoGallery as Array<Record<string, unknown>>).map((photo, idx) => ({
+        id: typeof photo?.id === 'string' ? photo.id : `${hostel.id ?? 'hostel'}-p${idx + 1}`,
+        src: typeof photo?.src === 'string' ? photo.src : '',
+        alt: typeof photo?.alt === 'string' ? photo.alt : '',
+      }))
+    : [];
+
+  const roomStatus = toString(hostel.room_status);
+  const pipelineStatus = toString(hostel.pipeline_status);
+  const subscriptionStatus = toString(hostel.subscription_status);
+
+  return {
+    id: toString(hostel.id),
+    name: toString(hostel.name),
+    price_min: toNumber(hostel.price_min),
+    price_max: toNumber(hostel.price_max),
+    self_contained: toBoolean(hostel.self_contained),
+    distance_from_campus_minutes: toNumber(hostel.distance_from_campus_minutes),
+    room_status: ['available', 'soon_available', 'full'].includes(roomStatus) ? (roomStatus as any) : 'available',
+    verified: toBoolean(hostel.verified),
+    safety,
+    img: toString(hostel.img),
+    imgAlt: toString(hostel.imgAlt || hostel.name),
+    contact: toString(hostel.contact),
+    walkDistance: toString(hostel.walkDistance),
+    priceLabel: toString(hostel.priceLabel),
+    priceRange: toString(hostel.priceRange),
+    roomType: toString(hostel.roomType),
+    statusLabel: toString(hostel.statusLabel),
+    mainImage: toString(hostel.mainImage),
+    photoGallery,
+    houseRules: toString(hostel.houseRules ?? hostel.house_rules),
+    mapsUrl: toString(hostel.mapsUrl ?? hostel.maps_url),
+    gpsPin: parseGpsPin(hostel.gpsPin ?? hostel.gps_pin ?? hostel.maps_url, hostel.latitude, hostel.longitude),
+    phone: toString(hostel.phone),
+    whatsapp: toString(hostel.whatsapp),
+    subscription_status: ['trial', 'active', 'lapsed'].includes(subscriptionStatus) ? (subscriptionStatus as any) : 'trial',
+    trial_start_date: toString(hostel.trial_start_date),
+    subscription_expiry_date: toString(hostel.subscription_expiry_date),
+    pipeline_status: ['prospective', 'visited', 'photos_pending', 'owner_contacted', 'ready_for_listing'].includes(pipelineStatus)
+      ? (pipelineStatus as any)
+      : 'prospective',
+    is_boosted: toBoolean(hostel.is_boosted),
+  };
+}
+
+export function mapHostelInputToSupabaseRecord(body: Record<string, unknown>) {
+  const safety = (body.safety as Record<string, unknown> | undefined) ?? {};
+  const photoGallery = Array.isArray(body.photoGallery) ? body.photoGallery : [];
+  const photos = Array.isArray(body.photos)
+    ? body.photos.filter((item): item is string => typeof item === 'string')
+    : photoGallery
+    ? photoGallery
+        .map((item) => (item as Record<string, unknown>)?.src)
+        .filter((src): src is string => typeof src === 'string')
+    : [];
+
+  return {
+    name: typeof body.name === 'string' ? body.name : undefined,
+    price_min: typeof body.price_min === 'number' ? body.price_min : typeof body.price_min === 'string' ? Number(body.price_min) : undefined,
+    price_max: typeof body.price_max === 'number' ? body.price_max : typeof body.price_max === 'string' ? Number(body.price_max) : undefined,
+    self_contained: typeof body.self_contained === 'boolean' ? body.self_contained : undefined,
+    distance_from_campus_minutes:
+      typeof body.distance_from_campus_minutes === 'number'
+        ? body.distance_from_campus_minutes
+        : typeof body.distance_from_campus_minutes === 'string'
+        ? Number(body.distance_from_campus_minutes)
+        : undefined,
+    room_status: typeof body.room_status === 'string' ? body.room_status : undefined,
+    verified: typeof body.verified === 'boolean' ? body.verified : undefined,
+    fence: typeof safety.fence === 'boolean' ? safety.fence : undefined,
+    cctv: typeof safety.cctv === 'boolean' ? safety.cctv : undefined,
+    guard: typeof safety.guard === 'boolean' ? safety.guard : undefined,
+    gate_curfew: typeof safety.gate_curfew === 'boolean' ? safety.gate_curfew : undefined,
+    house_rules: typeof body.houseRules === 'string' ? body.houseRules : undefined,
+    maps_url: typeof body.mapsUrl === 'string' ? body.mapsUrl : undefined,
+    whatsapp: typeof body.whatsapp === 'string' ? body.whatsapp : undefined,
+    photos: photos.length > 0 ? photos : undefined,
+    subscription_status: typeof body.subscription_status === 'string' ? body.subscription_status : undefined,
+    trial_start_date: typeof body.trial_start_date === 'string' ? body.trial_start_date : undefined,
+    subscription_expiry_date: typeof body.subscription_expiry_date === 'string' ? body.subscription_expiry_date : undefined,
+    pipeline_status: typeof body.pipeline_status === 'string' ? body.pipeline_status : undefined,
+    is_boosted: typeof body.is_boosted === 'boolean' ? body.is_boosted : undefined,
+  };
+}
+
 export const hostelData: HostelData[] = [
   {
     id: 'h1',
