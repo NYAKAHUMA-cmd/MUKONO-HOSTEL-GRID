@@ -5,6 +5,7 @@ import Icon from '../../../components/ui/AppIcon';
 import Footer from '../../../components/Footer';
 import { getHostelById, type HostelData } from '../../../lib/hostelData';
 import HostelReportForm from './HostelReportForm';
+import HostelInterestForm from './HostelInterestForm';
 import { HostelGalleryThumbnails } from '../../../components/HostelGallery';
 import { notFound } from 'next/navigation';
 
@@ -22,6 +23,14 @@ async function fetchHostelById(id: string): Promise<HostelData | null> {
   }
 }
 
+const defaultSafety = {
+  fence: false,
+  cctv: false,
+  guard: false,
+  gate_curfew: false,
+  curfew_time: 'No curfew',
+};
+
 export default async function HostelDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const hostel = await fetchHostelById(id);
@@ -30,13 +39,19 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
     notFound();
   }
 
-  const safety = hostel.safety ?? {
-    fence: false,
-    cctv: false,
-    guard: false,
-    gate_curfew: false,
-    curfew_time: 'No curfew',
-  };
+  const safety = { ...defaultSafety, ...(hostel.safety ?? {}) };
+  const mainImage = hostel.mainImage || hostel.img || '/assets/images/no_image.png';
+  const galleryPhotos = Array.isArray(hostel.photoGallery) ? hostel.photoGallery : [];
+  const statusLabel = hostel.statusLabel || (hostel.room_status === 'available' ? 'Rooms Available' : hostel.room_status === 'soon_available' ? 'Coming Soon' : 'Full');
+  const priceLabel = hostel.priceLabel || (typeof hostel.price_min === 'number' ? `UGX ${hostel.price_min.toLocaleString()}` : 'Price unavailable');
+  const priceRange = hostel.priceRange || (typeof hostel.price_min === 'number' && typeof hostel.price_max === 'number' ? `– ${hostel.price_min.toLocaleString()} / ${hostel.price_max.toLocaleString()}` : 'Price range unavailable');
+  const roomType = hostel.roomType || (hostel.self_contained ? 'Self-contained' : 'Shared facilities');
+  const houseRules = hostel.houseRules || 'No house rules provided.';
+  const walkDistance = hostel.walkDistance || 'Distance unavailable';
+  const mapsUrl = hostel.mapsUrl || '#';
+  const gpsPin = hostel.gpsPin || 'Unknown';
+  const phone = hostel.phone || 'Not available';
+  const whatsapp = hostel.whatsapp || '';
 
   return (
     <main className="min-h-screen bg-cream text-navy">
@@ -60,7 +75,7 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
         <div className="space-y-6">
           <section className="overflow-hidden rounded-[2rem] bg-white shadow-navy-sm border border-navy/10">
             <div className="relative aspect-[4/3]">
-              <AppImage src={hostel.mainImage} alt={hostel.name} fill className="object-cover" />
+              <AppImage src={mainImage} alt={hostel.name || 'Hostel image'} fill className="object-cover" />
             </div>
             <div className="space-y-4 p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -68,10 +83,10 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
                   <span className="inline-flex items-center gap-2 rounded-full bg-teal/10 px-3 py-2 text-xs font-bold uppercase tracking-[0.24em] text-teal">
                     <Icon name="ShieldCheckIcon" size={12} /> Visited & Verified
                   </span>
-                  <div className="text-xs uppercase tracking-[0.24em] text-graphite/80">{hostel.statusLabel}</div>
+                  <div className="text-xs uppercase tracking-[0.24em] text-graphite/80">{statusLabel}</div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <HostelGalleryThumbnails hostelId={hostel.id} fallbackPhotos={hostel.photoGallery} />
+                  <HostelGalleryThumbnails hostelId={hostel.id} fallbackPhotos={galleryPhotos} />
                 </div>
               </div>
             </div>
@@ -81,14 +96,14 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
             <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
               <div>
                 <h1 className="text-4xl font-display font-light leading-tight text-navy">{hostel.name}</h1>
-                <p className="mt-3 text-sm text-graphite">{hostel.walkDistance}</p>
+                <p className="mt-3 text-sm text-graphite">{walkDistance}</p>
               </div>
 
               <div className="space-y-3 text-right">
-                <div className="text-3xl font-bold text-navy">{hostel.priceLabel}</div>
-                <div className="text-sm text-graphite">{hostel.priceRange}</div>
+                <div className="text-3xl font-bold text-navy">{priceLabel}</div>
+                <div className="text-sm text-graphite">{priceRange}</div>
                 <div className="inline-flex rounded-full bg-cream px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-navy">
-                  {hostel.roomType}
+                  {roomType}
                 </div>
               </div>
             </div>
@@ -131,7 +146,7 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
                     <p className="text-sm text-graphite">Read the listing rules before you express interest.</p>
                   </div>
                 </div>
-                <p className="rounded-3xl bg-cream px-5 py-4 text-sm leading-7 text-graphite">{hostel.houseRules}</p>
+                <p className="rounded-3xl bg-cream px-5 py-4 text-sm leading-7 text-graphite">{houseRules}</p>
               </div>
 
               <HostelReportForm hostelId={hostel.id} hostelName={hostel.name} />
@@ -151,7 +166,7 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
               </div>
             </div>
             <Link
-              href={hostel.mapsUrl}
+              href={mapsUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex w-full items-center justify-center gap-2 rounded-3xl bg-navy px-4 py-3 text-sm font-bold text-white transition hover:bg-navy-mid"
@@ -159,29 +174,11 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
               <Icon name="ArrowTopRightOnSquareIcon" size={16} />
               Open in Google Maps
             </Link>
-            <p className="mt-4 text-xs text-graphite/70">Exact GPS pin: {hostel.gpsPin}</p>
+            <p className="mt-4 text-xs text-graphite/70">Exact GPS pin: {gpsPin}</p>
           </section>
 
           <section className="rounded-[2rem] bg-white p-8 shadow-navy-sm border border-navy/10">
-            <div className="mb-5 flex items-center gap-3">
-              <span className="rounded-3xl bg-ochre/10 p-3 text-ochre">
-                <Icon name="ChatBubbleLeftEllipsisIcon" size={18} />
-              </span>
-              <div>
-                <h2 className="text-lg font-semibold text-navy">Express Interest</h2>
-                <p className="text-sm text-graphite">No account needed. Leave your number and the hostel admin will reach out.</p>
-              </div>
-            </div>
-            <label className="block text-xs uppercase tracking-[0.24em] text-graphite mb-2">Phone number (optional)</label>
-            <input
-              type="tel"
-              placeholder="+256 7XXXXXXXX"
-              className="w-full rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none placeholder:text-graphite"
-            />
-            <button className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-3xl bg-navy px-4 py-3 text-sm font-bold text-white transition hover:bg-navy-mid">
-              <Icon name="HeartIcon" size={16} />
-              I&apos;m Interested
-            </button>
+            <HostelInterestForm hostelId={hostel.id} hostelName={hostel.name} />
           </section>
 
           <section className="rounded-[2rem] bg-white p-8 shadow-navy-sm border border-navy/10">
@@ -195,12 +192,12 @@ export default async function HostelDetailPage({ params }: { params: Promise<{ i
               </div>
             </div>
             <div className="space-y-3 text-sm">
-              <Link href={`tel:${hostel.phone}`} className="flex items-center gap-3 rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-navy transition hover:bg-cream-dark">
+              <Link href={`tel:${phone}`} className="flex items-center gap-3 rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-navy transition hover:bg-cream-dark">
                 <Icon name="PhoneIcon" size={16} />
-                {hostel.phone}
+                {phone}
               </Link>
               <Link
-                href={`https://wa.me/${hostel.whatsapp}?text=Hi, I found your hostel on Mukono Hostel Grid and I'm interested in a room.`}
+                href={`https://wa.me/${whatsapp}?text=Hi, I found your hostel on Mukono Hostel Grid and I'm interested in a room.`}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-3 rounded-3xl border border-navy/10 bg-emerald-50 px-4 py-3 text-emerald-700 transition hover:bg-emerald-100"

@@ -6,9 +6,17 @@ import { useRouter } from 'next/navigation';
 import Icon from '../../../components/ui/AppIcon';
 import AdminGuard from '../../../components/AdminGuard';
 import { signOutAdmin } from '../../../lib/adminAuth';
-import { getAllHostels, type HostelData } from '../../../lib/hostelData';
+import { getAllHostels, type HostelData, type PipelineStatus } from '../../../lib/hostelData';
 
 type SuperAdminRole = 'super_admin' | 'hostel_admin';
+
+const PIPELINE_OPTIONS: { value: PipelineStatus; label: string }[] = [
+  { value: 'prospective', label: 'Prospective' },
+  { value: 'visited', label: 'Visited' },
+  { value: 'photos_pending', label: 'Photos Pending' },
+  { value: 'owner_contacted', label: 'Owner Contacted' },
+  { value: 'ready_for_listing', label: 'Ready for Listing' },
+];
 
 function generateUsername(hostelName: string): string {
   const normalized = hostelName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -36,6 +44,11 @@ export default function SuperAdminPage() {
   const [role, setRole] = useState<SuperAdminRole>('hostel_admin');
   const [hostelId, setHostelId] = useState('');
   const [showStatus, setShowStatus] = useState(false);
+  const [pipelineFilter, setPipelineFilter] = useState<'all' | PipelineStatus>('all');
+  const [editingHostelId, setEditingHostelId] = useState<string | null>(null);
+  const [boostUpdatingHostelId, setBoostUpdatingHostelId] = useState<string | null>(null);
+  const [pipelineMessage, setPipelineMessage] = useState('');
+  const [boostMessage, setBoostMessage] = useState('');
   const [formMessage, setFormMessage] = useState('');
   const [generatedCredentials, setGeneratedCredentials] = useState<{ username: string; password: string; hostelName: string } | null>(null);
 
@@ -122,6 +135,7 @@ export default function SuperAdminPage() {
           subscription_status: 'trial',
           trial_start_date: new Date().toISOString().slice(0, 10),
           subscription_expiry_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10),
+          pipeline_status: 'prospective',
         }),
       });
 
@@ -145,6 +159,60 @@ export default function SuperAdminPage() {
       setFormMessage(`Created ${trimmedHostelName} and generated credentials.`);
     } catch {
       setFormMessage('Unable to create hostel right now.');
+    }
+  };
+
+  const filteredHostels = pipelineFilter === 'all' ? hostels : hostels.filter((hostel) => hostel.pipeline_status === pipelineFilter);
+
+  const handlePipelineStatusUpdate = async (hostelId: string, pipeline_status: PipelineStatus) => {
+    setEditingHostelId(hostelId);
+    setPipelineMessage('');
+
+    try {
+      const response = await fetch(`/api/hostels/${encodeURIComponent(hostelId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pipeline_status }),
+      });
+
+      if (!response.ok) {
+        const json = await response.json();
+        throw new Error(json?.error || 'Unable to update pipeline status');
+      }
+
+      const updated = (await response.json()) as HostelData;
+      setHostels((current) => current.map((hostel) => (hostel.id === hostelId ? { ...hostel, pipeline_status } : hostel)));
+      setPipelineMessage(`Updated ${updated.name} to ${pipeline_status.replace('_', ' ')}.`);
+    } catch (error) {
+      setPipelineMessage(error instanceof Error ? error.message : 'Unable to update pipeline status.');
+    } finally {
+      setEditingHostelId(null);
+    }
+  };
+
+  const handleBoostToggle = async (hostelId: string, is_boosted: boolean) => {
+    setBoostUpdatingHostelId(hostelId);
+    setBoostMessage('');
+
+    try {
+      const response = await fetch(`/api/hostels/${encodeURIComponent(hostelId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_boosted }),
+      });
+
+      if (!response.ok) {
+        const json = await response.json();
+        throw new Error(json?.error || 'Unable to update boost status');
+      }
+
+      const updated = (await response.json()) as HostelData;
+      setHostels((current) => current.map((hostel) => (hostel.id === hostelId ? { ...hostel, is_boosted } : hostel)));
+      setBoostMessage(`Updated ${updated.name} to ${is_boosted ? 'Premium placement' : 'Standard placement'}.`);
+    } catch (error) {
+      setBoostMessage(error instanceof Error ? error.message : 'Unable to update boost status.');
+    } finally {
+      setBoostUpdatingHostelId(null);
     }
   };
 
@@ -304,7 +372,113 @@ export default function SuperAdminPage() {
             ))}
           </div>
         </section>
-      </div>
+
+        <section className="mt-6 rounded-[2rem] bg-white p-8 shadow-navy-sm border border-navy/10">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-navy">Onboarding Pipeline</h2>
+              <p className="text-graphite text-sm">View and update each hostel's pipeline status.</p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label htmlFor="pipeline-filter" className="text-sm font-semibold text-graphite">
+                Filter by status
+              </label>
+              <select
+                id="pipeline-filter"
+                value={pipelineFilter}
+                onChange={(event) => setPipelineFilter(event.target.value as 'all' | PipelineStatus)}
+                className="rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none"
+              >
+                <option value="all">All pipelines</option>
+                {PIPELINE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {pipelineMessage ? (
+            <div className="mt-4 rounded-3xl border border-teal/20 bg-teal-50 p-4 text-sm text-teal-700">
+              {pipelineMessage}
+            </div>
+          ) : null}
+
+          <div className="mt-6 overflow-hidden rounded-3xl border border-navy/10">
+            <div className="grid grid-cols-1 gap-px bg-navy/5 text-left text-xs uppercase tracking-[0.24em] text-navy/60 sm:grid-cols-[2fr_1fr_1fr]">
+              <div className="bg-cream px-4 py-3">Hostel</div>
+              <div className="bg-cream px-4 py-3">Current Stage</div>
+              <div className="bg-cream px-4 py-3">Update</div>
+            </div>
+            {filteredHostels.length === 0 ? (
+              <div className="bg-cream p-6 text-sm text-graphite">No hostels match the selected pipeline filter.</div>
+            ) : (
+              filteredHostels.map((hostel) => (
+                <div key={hostel.id} className="grid grid-cols-1 gap-px bg-navy/5 sm:grid-cols-[2fr_1fr_1fr]">
+                  <div className="bg-white px-4 py-4">
+                    <p className="font-semibold text-navy">{hostel.name}</p>
+                    <p className="text-graphite text-sm">{hostel.walkDistance}</p>
+                  </div>
+                  <div className="bg-white px-4 py-4">
+                    <span className="inline-flex rounded-full bg-navy/5 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-navy">
+                      {PIPELINE_OPTIONS.find((option) => option.value === hostel.pipeline_status)?.label ?? hostel.pipeline_status}
+                    </span>
+                  </div>
+                  <div className="bg-white px-4 py-4">
+                    <select
+                      value={hostel.pipeline_status}
+                      onChange={(event) => handlePipelineStatusUpdate(hostel.id, event.target.value as PipelineStatus)}
+                      disabled={editingHostelId === hostel.id}
+                      className="w-full rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none"
+                    >
+                      {PIPELINE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+        <section className="mt-6 rounded-[2rem] bg-white p-8 shadow-navy-sm border border-navy/10">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-navy">Premium Placement</h2>
+              <p className="text-graphite text-sm">Manage which listings are pinned in student search results.</p>
+            </div>
+            {boostMessage ? (
+              <div className="rounded-3xl border border-teal/20 bg-teal-50 px-4 py-3 text-sm text-teal-700">
+                {boostMessage}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="mt-6 space-y-4">
+            {hostels.map((hostel) => (
+              <div key={hostel.id} className="rounded-3xl border border-navy/10 bg-cream p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-semibold text-navy">{hostel.name}</p>
+                  <p className="text-graphite text-sm">{hostel.walkDistance}</p>
+                  <span className={`inline-flex rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] ${hostel.is_boosted ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
+                    {hostel.is_boosted ? 'Premium' : 'Standard'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleBoostToggle(hostel.id, !hostel.is_boosted)}
+                  disabled={boostUpdatingHostelId === hostel.id}
+                  className="rounded-3xl bg-navy px-4 py-3 text-xs font-bold uppercase tracking-[0.24em] text-white transition hover:bg-navy-mid disabled:cursor-not-allowed disabled:bg-navy/40"
+                >
+                  {boostUpdatingHostelId === hostel.id ? 'Saving...' : hostel.is_boosted ? 'Remove boost' : 'Boost listing'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>      </div>
     </main>
     </AdminGuard>
   );

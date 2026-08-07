@@ -11,6 +11,50 @@ const defaultSafety: HostelData['safety'] = {
   curfew_time: 'No curfew',
 };
 
+const CLOUDINARY_API_KEY = process.env.CLOUDINARY_API_KEY;
+const CLOUDINARY_API_SECRET = process.env.CLOUDINARY_API_SECRET;
+const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME;
+
+function extractCloudinaryPublicId(url: string) {
+  try {
+    const parsed = new URL(url);
+    const match = parsed.pathname.match(/\/image\/upload\/(?:v\d+\/)?(.+?)$/);
+    if (!match || !match[1]) return null;
+    const publicId = decodeURIComponent(match[1]);
+    return publicId.replace(/\.[a-zA-Z0-9]+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+async function deleteCloudinaryImage(url: string) {
+  if (!CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET || !CLOUDINARY_CLOUD_NAME) {
+    return { success: false, message: 'Cloudinary credentials are not configured.' };
+  }
+
+  const publicId = extractCloudinaryPublicId(url);
+  if (!publicId) {
+    return { success: false, message: 'Could not extract Cloudinary public ID.' };
+  }
+
+  const deleteUrl = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/resources/image/upload/${encodeURIComponent(publicId)}`;
+  const auth = Buffer.from(`${CLOUDINARY_API_KEY}:${CLOUDINARY_API_SECRET}`).toString('base64');
+
+  const response = await fetch(deleteUrl, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Basic ${auth}`,
+    },
+  });
+
+  if (!response.ok) {
+    const body = await response.text();
+    return { success: false, message: `Cloudinary delete failed (${response.status}): ${body}` };
+  }
+
+  return { success: true };
+}
+
 function toHostelPayload(doc: { id: string; data: () => Record<string, unknown> }) {
   const data = doc.data() as Partial<HostelData>;
   return { id: doc.id, ...data } as HostelData & { id: string };
@@ -20,6 +64,7 @@ function normalizeSafety<T extends Partial<HostelData>>(hostel: T): T & { safety
   return {
     ...hostel,
     safety: { ...defaultSafety, ...(hostel.safety ?? {}) },
+    is_boosted: typeof hostel.is_boosted === 'boolean' ? hostel.is_boosted : false,
   } as T & { safety: HostelData['safety'] };
 }
 
@@ -57,6 +102,38 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: 'Supabase is not configured' }, { status: 500 });
   }
 
+  const { data: existingHostel, error: fetchError } = await supabase
+    .from('hostels')
+    .select('photos')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (fetchError) {
+    return NextResponse.json({ error: fetchError.message }, { status: 500 });
+  }
+
+  const cleanupWarnings: string[] = [];
+  const previousPhotos = Array.isArray(existingHostel?.photos) ? existingHostel.photos : [];
+  const incomingPhotos = Array.isArray(body?.photos) ? body.photos : null;
+
+  if (incomingPhotos) {
+    const keptPhotoSet = new Set(incomingPhotos.filter((url: unknown) => typeof url === 'string'));
+    const deletedPhotos = previousPhotos.filter((url) => !keptPhotoSet.has(url));
+
+    await Promise.all(
+      deletedPhotos.map(async (photoUrl) => {
+        try {
+          const result = await deleteCloudinaryImage(photoUrl);
+          if (!result.success) {
+            cleanupWarnings.push(`Failed to remove Cloudinary asset for ${photoUrl}: ${result.message}`);
+          }
+        } catch (error) {
+          cleanupWarnings.push(`Cloudinary cleanup error for ${photoUrl}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      })
+    );
+  }
+
   const { data, error } = await supabase
     .from('hostels')
     .update({ ...body, updated_at: new Date().toISOString() })
@@ -64,8 +141,16 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     .select()
     .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json(data);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  const responsePayload = { ...data } as any;
+  if (cleanupWarnings.length > 0) {
+    responsePayload.cloudinary_cleanup_warnings = cleanupWarnings;
+  }
+
+  return NextResponse.json(responsePayload);
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 
 interface AppImageProps {
-    src: string;
+    src?: string;
     alt?: string;
     width?: number;
     height?: number;
@@ -117,8 +117,8 @@ export default function AppImage({
 
     if (fill) {
         return (
-            <div className={`relative ${className}`}>
-                <Image {...imageProps} fill sizes={sizes || '100vw'} style={{ objectFit: 'cover' }} />
+            <div className={`relative ${className}`} style={{ width: '100%', height: '100%' }}>
+                <Image {...imageProps} fill sizes={sizes || '100vw'} style={{ objectFit: 'cover', width: '100%', height: '100%' }} />
             </div>
         );
     }

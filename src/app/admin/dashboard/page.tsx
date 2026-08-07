@@ -17,14 +17,20 @@ const statusColors: Record<'trial' | 'active' | 'lapsed', string> = {
 
 type SubscriptionStatus = 'trial' | 'active' | 'lapsed';
 type RoomStatus = 'available' | 'soon_available' | 'full';
-type InterestStatus = 'new' | 'acknowledged';
+type InterestStatus = 'new' | 'acknowledged' | 'contacted' | 'closed';
+type PreferredRoomType = 'any' | 'self-contained' | 'shared';
 type Tab = 'overview' | 'edit' | 'interests' | 'subscription' | 'photos';
 
 interface InterestRequest {
   id: string;
+  hostel_id: string;
+  hostel_name: string;
+  student_name?: string;
   student_contact: string;
-  created_at: string;
+  preferred_room_type: PreferredRoomType;
+  message?: string;
   status: InterestStatus;
+  created_at: string;
 }
 
 interface Photo {
@@ -76,14 +82,6 @@ async function uploadFileToCloudinary(file: File) {
   return json.secure_url as string;
 }
 
-const MOCK_INTERESTS: InterestRequest[] = [
-  { id: 'ir1', student_contact: '+256701234567', created_at: '2025-05-10T09:30:00Z', status: 'new' },
-  { id: 'ir2', student_contact: '+256789012345', created_at: '2025-05-09T14:15:00Z', status: 'new' },
-  { id: 'ir3', student_contact: '', created_at: '2025-05-08T11:00:00Z', status: 'acknowledged' },
-  { id: 'ir4', student_contact: '+256756789012', created_at: '2025-05-07T16:45:00Z', status: 'acknowledged' },
-  { id: 'ir5', student_contact: '+256712345678', created_at: '2025-05-06T08:20:00Z', status: 'new' },
-];
-
 const MOCK_PHOTOS: Photo[] = [
   { id: 'p1', url: 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=400&q=80', alt: 'Main room with bed and desk', sort_order: 1 },
   { id: 'p2', url: 'https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=400&q=80', alt: 'Bathroom with clean tiles', sort_order: 2 },
@@ -110,7 +108,7 @@ export default function AdminDashboardPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>('overview');
   const [hostel, setHostel] = useState<HostelData | null>(null);
-  const [interests, setInterests] = useState<InterestRequest[]>(MOCK_INTERESTS);
+  const [interests, setInterests] = useState<InterestRequest[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [photoAlt, setPhotoAlt] = useState('');
@@ -118,6 +116,8 @@ export default function AdminDashboardPage() {
   const [uploadError, setUploadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [boostSaving, setBoostSaving] = useState(false);
+  const [boostMessage, setBoostMessage] = useState('');
 
   const mapHostelGalleryToPhotos = (gallery: Array<{ id: string; src: string; alt: string }>) =>
     gallery.map((item, index) => ({
@@ -143,6 +143,20 @@ export default function AdminDashboardPage() {
 
     setSelectedFile(file);
     setUploadError('');
+  };
+
+  const loadInterests = async (hostelId: string) => {
+    try {
+      const response = await fetch(`/api/interests?hostel_id=${encodeURIComponent(hostelId)}`, { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error('Unable to load interest requests');
+      }
+      const data = (await response.json()) as InterestRequest[];
+      setInterests(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.warn('Unable to load interest requests', error);
+      setInterests([]);
+    }
   };
 
   useEffect(() => {
@@ -172,11 +186,14 @@ export default function AdminDashboardPage() {
             ? serverPhotos.map((src: string, idx: number) => ({ id: `${currentHostel.id}-p${idx + 1}`, src, alt: '' }))
             : []
         ));
+
+        await loadInterests(currentHostel.id);
       } catch (error) {
         const fallbackHostel = getHostelById(preferredId ?? 'h1');
         if (fallbackHostel) {
           setHostel(fallbackHostel);
           setPhotos(mapHostelGalleryToPhotos(fallbackHostel.photoGallery));
+          await loadInterests(fallbackHostel.id);
         }
         console.warn('Unable to load hostel from API', error);
       }
@@ -184,6 +201,15 @@ export default function AdminDashboardPage() {
 
     loadHostel();
   }, []);
+
+  useEffect(() => {
+    if (!hostel || activeTab !== 'interests') return;
+    const interval = setInterval(() => {
+      loadInterests(hostel.id);
+    }, 15000);
+
+    return () => clearInterval(interval);
+  }, [hostel, activeTab]);
 
   if (!hostel) {
     return null;
@@ -237,10 +263,28 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleAcknowledge = (id: string) => {
-    setInterests((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, status: 'acknowledged' } : i))
-    );
+  const handleAcknowledge = async (id: string) => {
+    try {
+      const response = await fetch(`/api/interests/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'acknowledged' }),
+      });
+
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload?.error || 'Unable to acknowledge request');
+      }
+
+      setInterests((prev) => prev.map((i) => (i.id === id ? payload : i)));
+    } catch (error) {
+      console.warn('Unable to acknowledge interest request', error);
+    }
+  };
+
+  const handleRefreshInterests = async () => {
+    if (!hostel) return;
+    await loadInterests(hostel.id);
   };
 
   const handleRenew = async () => {
@@ -528,12 +572,24 @@ export default function AdminDashboardPage() {
                 <p className="text-graphite text-xs">
                   UGX {hostel.price_min.toLocaleString()} – {hostel.price_max.toLocaleString()} / sem
                 </p>
-                <button
-                  onClick={() => setActiveTab('edit')}
-                  className="mt-4 text-navy text-xs font-bold flex items-center gap-1 hover:gap-2 transition-all"
-                >
-                  Edit listing <Icon name="ArrowRightIcon" size={12} />
-                </button>
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <span className={`inline-flex rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] ${hostel.is_boosted ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
+                      {hostel.is_boosted ? 'Premium placement' : 'Standard listing'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleBoostToggle}
+                    disabled={boostSaving}
+                    className="rounded-3xl bg-navy px-4 py-3 text-xs font-bold uppercase tracking-[0.24em] text-white transition hover:bg-navy-mid disabled:cursor-not-allowed disabled:bg-navy/40"
+                  >
+                    {boostSaving ? 'Saving...' : hostel.is_boosted ? 'Disable premium' : 'Enable premium'}
+                  </button>
+                </div>
+                {boostMessage ? (
+                  <p className="mt-3 text-sm text-teal">{boostMessage}</p>
+                ) : null}
               </div>
             </div>
 
@@ -596,6 +652,80 @@ export default function AdminDashboardPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'interests' && (
+          <div className="space-y-6">
+            <div className="rounded-3xl bg-white p-6 shadow-navy-sm border border-navy/5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display font-light text-navy text-2xl">Interest Requests</h2>
+                <p className="text-graphite text-sm">Incoming student inquiries for your hostel are displayed here.</p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleRefreshInterests}
+                  className="rounded-3xl border border-navy/10 bg-cream px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-navy transition hover:bg-white"
+                >
+                  Refresh
+                </button>
+                <div className="rounded-3xl bg-ochre/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-ochre">
+                  {newInterestCount} new
+                </div>
+              </div>
+            </div>
+
+            {interests.length === 0 ? (
+              <div className="rounded-3xl bg-cream p-6 text-center text-graphite">
+                No interest requests have been submitted yet.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {interests.map((interest) => (
+                  <div key={interest.id} className="rounded-3xl bg-white p-6 shadow-navy-sm border border-navy/5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-2xl bg-teal/10 flex items-center justify-center">
+                            <Icon name="UserIcon" size={18} className="text-teal" />
+                          </div>
+                          <div>
+                            <p className="text-navy font-semibold text-sm">{interest.student_name || 'Anonymous student'}</p>
+                            <p className="text-graphite text-xs">{interest.student_contact}</p>
+                          </div>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <div className="rounded-2xl bg-cream px-3 py-2 text-xs font-semibold text-navy">Preferred: {interest.preferred_room_type}</div>
+                          <div className="rounded-2xl bg-cream px-3 py-2 text-xs font-semibold text-navy">Status: {interest.status}</div>
+                          <div className="rounded-2xl bg-cream px-3 py-2 text-xs font-semibold text-navy">Created: {formatDate(interest.created_at)}</div>
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-2 items-start sm:items-end">
+                        <div className="text-right">
+                          <p className="text-graphite-faint text-xs">Hostel</p>
+                          <p className="text-navy font-semibold text-sm">{interest.hostel_name}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAcknowledge(interest.id)}
+                          className="rounded-3xl bg-teal px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-white transition hover:bg-teal-dark"
+                        >
+                          Mark acknowledged
+                        </button>
+                      </div>
+                    </div>
+
+                    {interest.message ? (
+                      <div className="mt-4 rounded-3xl bg-cream px-4 py-3 text-sm text-graphite">
+                        <p className="font-semibold text-navy text-sm mb-1">Student message</p>
+                        <p>{interest.message}</p>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
               </div>
             )}
           </div>

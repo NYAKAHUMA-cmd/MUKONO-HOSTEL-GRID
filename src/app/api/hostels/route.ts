@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addHostel, hostelData, type HostelData } from '../../../lib/hostelData';
+import { addHostel, hostelData, sortHostelsByBoost, type HostelData } from '../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured, getFirebaseAdminAuth } from '../../../lib/firebaseAdmin';
 
@@ -20,15 +20,18 @@ function normalizeSafety<T extends Partial<HostelData>>(hostel: T): T & { safety
   return {
     ...hostel,
     safety: { ...defaultSafety, ...(hostel.safety ?? {}) },
+    is_boosted: typeof hostel.is_boosted === 'boolean' ? hostel.is_boosted : false,
   } as T & { safety: HostelData['safety'] };
 }
 
 async function listHostels(includeLapsed = false) {
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return hostelData
-      .filter((hostel) => includeLapsed || hostel.subscription_status !== 'lapsed')
-      .map((hostel) => normalizeSafety(hostel));
+    return sortHostelsByBoost(
+      hostelData
+        .filter((hostel) => includeLapsed || hostel.subscription_status !== 'lapsed')
+        .map((hostel) => normalizeSafety(hostel))
+    );
   }
 
   const { data, error } = await supabase
@@ -40,9 +43,11 @@ async function listHostels(includeLapsed = false) {
   }
 
   const hostels = (data ?? []) as any[];
-  return hostels
-    .filter((hostel) => includeLapsed || hostel.subscription_status !== 'lapsed')
-    .map((hostel) => normalizeSafety(hostel));
+  return sortHostelsByBoost(
+    hostels
+      .filter((hostel) => includeLapsed || hostel.subscription_status !== 'lapsed')
+      .map((hostel) => normalizeSafety(hostel))
+  );
 }
 
 export async function GET() {
@@ -109,6 +114,8 @@ export async function POST(request: Request) {
       subscription_status: hostelInput.subscription_status ?? 'trial',
       trial_start_date: hostelInput.trial_start_date ?? new Date().toISOString().slice(0, 10),
       subscription_expiry_date: hostelInput.subscription_expiry_date ?? new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10),
+      pipeline_status: hostelInput.pipeline_status ?? 'prospective',
+      is_boosted: hostelInput.is_boosted ?? false,
       photos: Array.isArray(hostelInput.photoGallery) ? hostelInput.photoGallery.map((p) => p.src) : [],
       admin_uid: adminUid ?? null,
       created_at: new Date().toISOString(),
