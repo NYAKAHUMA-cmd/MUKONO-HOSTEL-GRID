@@ -94,6 +94,7 @@ export async function POST(request: Request) {
     }
 
     const insertPayload = {
+      id: crypto.randomUUID(),
       ...Object.fromEntries(
         Object.entries(mapHostelInputToSupabaseRecord(hostelInput)).filter(([, value]) => value !== undefined)
       ),

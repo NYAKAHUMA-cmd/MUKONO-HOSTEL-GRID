@@ -41,6 +41,7 @@ export default function SuperAdminPage() {
     { id: 'a1', username: 'superadmin', role: 'super_admin' },
   ]);
   const [hostelName, setHostelName] = useState('');
+  const [hostelWhatsapp, setHostelWhatsapp] = useState('');
   const [role, setRole] = useState<SuperAdminRole>('hostel_admin');
   const [hostelId, setHostelId] = useState('');
   const [showStatus, setShowStatus] = useState(false);
@@ -94,10 +95,26 @@ export default function SuperAdminPage() {
     event.preventDefault();
 
     const trimmedHostelName = hostelName.trim();
+    const trimmedWhatsapp = hostelWhatsapp.trim();
+
     if (!trimmedHostelName) {
       setFormMessage('Please enter a hostel name.');
       return;
     }
+
+    if (!trimmedWhatsapp) {
+      setFormMessage('Please enter the hostel WhatsApp/contact number.');
+      return;
+    }
+
+    // Basic validation: require +countrycode (e.g. +256700000000)
+    if (!/^\+\d{7,15}$/.test(trimmedWhatsapp)) {
+      setFormMessage('Phone should start with + and include country code, e.g. +256700000000');
+      return;
+    }
+
+    // Store without leading + to match existing Supabase values (e.g. 256700...)
+    const whatsappForDb = trimmedWhatsapp.replace(/^\+/, '');
 
     const generatedUsername = generateUsername(trimmedHostelName);
     const generatedPassword = generatePassword();
@@ -123,7 +140,6 @@ export default function SuperAdminPage() {
           },
           img: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=800&q=80',
           imgAlt: `${trimmedHostelName} hostel listing`,
-          contact: '+256700000000',
           walkDistance: '8 min walk from UCU campus',
           priceLabel: 'UGX 150,000',
           priceRange: '– 220,000 / month',
@@ -135,7 +151,7 @@ export default function SuperAdminPage() {
           mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=0.3476,32.9053',
           gpsPin: '0.3476,32.9053',
           phone: '+256700000000',
-          whatsapp: '256700000000',
+          whatsapp: whatsappForDb,
           subscription_status: 'trial',
           trial_start_date: new Date().toISOString().slice(0, 10),
           subscription_expiry_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10),
@@ -331,6 +347,17 @@ export default function SuperAdminPage() {
                 onChange={(event) => setHostelName(event.target.value)}
                 className="mt-2 w-full rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none"
                 placeholder="e.g. Green Valley Hostel"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="hostel-whatsapp" className="text-sm font-semibold text-graphite">Hostel WhatsApp/Contact Number</label>
+              <input
+                id="hostel-whatsapp"
+                value={hostelWhatsapp}
+                onChange={(event) => setHostelWhatsapp(event.target.value)}
+                className="mt-2 w-full rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none"
+                placeholder="e.g. +256700000000"
               />
             </div>
 
