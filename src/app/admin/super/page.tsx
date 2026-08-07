@@ -191,6 +191,8 @@ export default function SuperAdminPage() {
   };
 
   const handleBoostToggle = async (hostelId: string, is_boosted: boolean) => {
+    // NOTE: Payment gating for premium placement is NOT implemented here yet.
+    // This toggle immediately applies the premium placement flag to the hostel.
     setBoostUpdatingHostelId(hostelId);
     setBoostMessage('');
 

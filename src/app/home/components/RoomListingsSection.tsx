@@ -38,7 +38,6 @@ function normalizeHostel(hostel: HostelData): HostelData {
     room_status: ['available', 'soon_available', 'full'].includes(hostel.room_status) ? hostel.room_status : 'available',
     subscription_status: hostel.subscription_status || 'trial',
     safety: { ...defaultSafety, ...(hostel.safety ?? {}) },
-    imgAlt: hostel.imgAlt || hostel.name || 'Hostel image',
     walkDistance: hostel.walkDistance || 'Distance unavailable',
     statusLabel: hostel.statusLabel || (hostel.room_status === 'available' ? 'Rooms Available' : hostel.room_status === 'soon_available' ? 'Coming Soon' : 'Full'),
     is_boosted: typeof hostel.is_boosted === 'boolean' ? hostel.is_boosted : false,
