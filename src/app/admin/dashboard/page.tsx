@@ -35,6 +35,21 @@ interface Photo {
   sort_order: number;
 }
 
+function validateImageFile(file: File): string | null {
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  const maxSizeBytes = 5 * 1024 * 1024;
+
+  if (!allowedTypes.includes(file.type)) {
+    return 'Please upload a JPG, PNG, or WebP image.';
+  }
+
+  if (file.size > maxSizeBytes) {
+    return 'Image must be 5MB or smaller.';
+  }
+
+  return null;
+}
+
 async function uploadFileToCloudinary(file: File) {
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;

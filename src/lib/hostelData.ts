@@ -128,7 +128,7 @@ export const hostelData: HostelData[] = [
     gpsPin: '0.3488, 32.9065',
     phone: '+256700000002',
     whatsapp: '256700000002',
-    subscription_status: 'active',
+    subscription_status: 'lapsed',
     trial_start_date: '2025-01-01',
     subscription_expiry_date: '2026-01-01',
   },
