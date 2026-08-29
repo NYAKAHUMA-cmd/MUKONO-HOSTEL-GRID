@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore/lite';
-import { getFirestoreDb } from '../lib/firebase';
+// Removed Firestore imports as they are no longer needed
 
 export interface HostelPhotoItem {
   id: string;
@@ -25,7 +24,6 @@ export function useHostelGallery(hostelId: string): UseHostelGalleryResult {
 
   useEffect(() => {
     let isMounted = true;
-    let refreshTimer: number | undefined;
 
     async function loadGallery() {
       if (!hostelId) {
@@ -45,21 +43,20 @@ export function useHostelGallery(hostelId: string): UseHostelGalleryResult {
       }
 
       try {
-        const snapshot = await getDoc(doc(getFirestoreDb(), 'hostel_galleries', hostelId));
-        if (!isMounted) return;
 
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          if (data && Array.isArray(data.photoGallery)) {
-            setPhotos(data.photoGallery as HostelPhotoItem[]);
-            setHasRemoteGallery(true);
-          } else {
-            setPhotos([]);
-            setHasRemoteGallery(true);
-          }
-        } else {
+        const res = await fetch(`/api/hostels/${encodeURIComponent(hostelId)}`);
+        if (!isMounted) return;
+        if (!res.ok) {
+          setError(`Failed to load gallery: ${res.status}`);
           setPhotos([]);
           setHasRemoteGallery(false);
+        } else {
+          const data = await res.json();
+          const photosArr = Array.isArray(data.photos)
+            ? data.photos.map((p: any, idx: number) => ({ id: `${hostelId}-p${idx + 1}`, src: p, alt: '' }))
+            : [];
+          setPhotos(photosArr as HostelPhotoItem[]);
+          setHasRemoteGallery(photosArr.length > 0);
         }
       } catch (err) {
         if (!isMounted) return;
@@ -71,16 +68,10 @@ export function useHostelGallery(hostelId: string): UseHostelGalleryResult {
       }
     }
 
-    loadGallery();
-    refreshTimer = window.setInterval(() => {
-      void loadGallery();
-    }, 10000);
+    void loadGallery();
 
     return () => {
       isMounted = false;
-      if (refreshTimer) {
-        window.clearInterval(refreshTimer);
-      }
     };
   }, [hostelId]);
 

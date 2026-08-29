@@ -1,22 +1,51 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import Icon from '../../../components/ui/AppIcon';
 import { signInAdmin } from '../../../lib/adminAuth';
-import { getAllHostels } from '../../../lib/hostelData';
+import { getAllHostels, type HostelData } from '../../../lib/hostelData';
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const hostels = getAllHostels();
+  const [hostels, setHostels] = useState<HostelData[]>(() => getAllHostels());
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<'hostel' | 'super'>('hostel');
-  const [selectedHostelId, setSelectedHostelId] = useState<string>(hostels[0]?.id ?? '');
+  const [selectedHostelId, setSelectedHostelId] = useState<string>('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadHostels() {
+      try {
+        const response = await fetch('/api/hostels/all', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error('Unable to load hostels');
+        }
+        const nextHostels = (await response.json()) as HostelData[];
+        if (!cancelled) {
+          setHostels(nextHostels);
+          setSelectedHostelId((current) => current || nextHostels[0]?.id || '');
+        }
+      } catch {
+        if (!cancelled) {
+          setHostels(getAllHostels());
+          setSelectedHostelId((current) => current || getAllHostels()[0]?.id || '');
+        }
+      }
+    }
+
+    void loadHostels();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

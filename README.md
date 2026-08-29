@@ -53,7 +53,31 @@ npm run dev
 http://localhost:4028/home
 ```
 
-## 📁 Project structure
+## � Firebase credentials
+
+Create a local environment file from the example and add your Firebase service credentials:
+
+```bash
+cp .env.example .env.local
+```
+
+Then fill in the Firebase values from your Firebase project and service account.
+
+- `FIREBASE_PROJECT_ID`
+- `FIREBASE_CLIENT_EMAIL`
+- `FIREBASE_PRIVATE_KEY`
+- `NEXT_PUBLIC_FIREBASE_API_KEY`
+- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
+- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
+- `NEXT_PUBLIC_FIREBASE_APP_ID`
+
+If you prefer a service account JSON file, set `GOOGLE_APPLICATION_CREDENTIALS=./service-account.json` in `.env.local`.
+
+Once configured, the admin API routes will persist hostel data to Firestore instead of using the local fallback.
+
+## �📁 Project structure
 
 ```
 public/                  # Static images and assets
