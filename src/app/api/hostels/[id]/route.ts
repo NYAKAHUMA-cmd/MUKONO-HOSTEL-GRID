@@ -3,9 +3,24 @@ import { hostelData, type HostelData } from '../../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured } from '../../../../lib/firebaseAdmin';
 
+const defaultSafety: HostelData['safety'] = {
+  fence: false,
+  cctv: false,
+  guard: false,
+  gate_curfew: false,
+  curfew_time: 'No curfew',
+};
+
 function toHostelPayload(doc: { id: string; data: () => Record<string, unknown> }) {
   const data = doc.data() as Partial<HostelData>;
   return { id: doc.id, ...data } as HostelData & { id: string };
+}
+
+function normalizeSafety<T extends Partial<HostelData>>(hostel: T): T & { safety: HostelData['safety'] } {
+  return {
+    ...hostel,
+    safety: { ...defaultSafety, ...(hostel.safety ?? {}) },
+  } as T & { safety: HostelData['safety'] };
 }
 
 async function getHostel(id: string) {
@@ -19,7 +34,7 @@ async function getHostel(id: string) {
     throw error;
   }
 
-  return data ?? null;
+  return data ? normalizeSafety(data as Partial<HostelData>) : null;
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {

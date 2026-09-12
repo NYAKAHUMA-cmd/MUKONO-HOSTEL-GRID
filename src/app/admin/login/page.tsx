@@ -78,6 +78,7 @@ export default function AdminLoginPage() {
               width={36}
               height={36}
               className="object-contain"
+              style={{ height: 'auto' }}
             />
             <span>Back to listings</span>
           </Link>
@@ -97,6 +98,7 @@ export default function AdminLoginPage() {
                 width={44}
                 height={44}
                 className="object-contain"
+                style={{ height: 'auto' }}
               />
               <div>
                 <h1 className="text-3xl font-display font-light text-navy">Admin Portal</h1>

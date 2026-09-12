@@ -402,6 +402,7 @@ export default function AdminDashboardPage() {
             width={30}
             height={30}
             className="object-contain"
+            style={{ width: 'auto', height: 'auto' }}
           />
           <span className="text-white font-display font-light text-base hidden sm:block">Mukono Hostel Grid</span>
         </Link>

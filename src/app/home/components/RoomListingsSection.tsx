@@ -18,6 +18,14 @@ const statusConfig: Record<RoomStatus, { label: string; className: string }> = {
   full: { label: 'Full', className: 'badge-full' },
 };
 
+const defaultSafety: HostelData['safety'] = {
+  fence: false,
+  cctv: false,
+  guard: false,
+  gate_curfew: false,
+  curfew_time: 'No curfew',
+};
+
 function formatPrice(n: number): string {
   return n.toLocaleString('en-UG');
 }
@@ -210,21 +218,28 @@ const HostelListingsSection: React.FC = () => {
                       {status.label}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      {hostel.safety.fence && (
-                        <div title="Fenced compound" className="w-6 h-6 rounded-full bg-teal/10 flex items-center justify-center">
-                          <Icon name="HomeIcon" size={11} className="text-teal" />
-                        </div>
-                      )}
-                      {hostel.safety.cctv && (
-                        <div title="CCTV" className="w-6 h-6 rounded-full bg-teal/10 flex items-center justify-center">
-                          <Icon name="VideoCameraIcon" size={11} className="text-teal" />
-                        </div>
-                      )}
-                      {hostel.safety.guard && (
-                        <div title="Security guard" className="w-6 h-6 rounded-full bg-teal/10 flex items-center justify-center">
-                          <Icon name="ShieldCheckIcon" size={11} className="text-teal" />
-                        </div>
-                      )}
+                      {(() => {
+                        const safety = hostel.safety ?? defaultSafety;
+                        return (
+                          <>
+                            {safety.fence && (
+                              <div title="Fenced compound" className="w-6 h-6 rounded-full bg-teal/10 flex items-center justify-center">
+                                <Icon name="HomeIcon" size={11} className="text-teal" />
+                              </div>
+                            )}
+                            {safety.cctv && (
+                              <div title="CCTV" className="w-6 h-6 rounded-full bg-teal/10 flex items-center justify-center">
+                                <Icon name="VideoCameraIcon" size={11} className="text-teal" />
+                              </div>
+                            )}
+                            {safety.guard && (
+                              <div title="Security guard" className="w-6 h-6 rounded-full bg-teal/10 flex items-center justify-center">
+                                <Icon name="ShieldCheckIcon" size={11} className="text-teal" />
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 </Link>
