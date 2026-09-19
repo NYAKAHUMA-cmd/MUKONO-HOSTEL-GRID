@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { hostelData, type HostelData } from '../../../../lib/hostelData';
+import { hostelData, sortHostelsByBoost, type HostelData } from '../../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 
 function toHostelPayload(doc: { id: string; data: () => Record<string, unknown> }) {
@@ -17,7 +17,7 @@ async function listHostels(includeLapsed = true) {
   const { data, error } = await supabase.from('hostels').select('*');
   if (error) throw error;
   const hostels = (data ?? []) as any[];
-  return includeLapsed ? hostels : hostels.filter((hostel) => hostel.subscription_status !== 'lapsed');
+  return includeLapsed ? sortHostelsByBoost(hostels) : sortHostelsByBoost(hostels.filter((hostel) => hostel.subscription_status !== 'lapsed'));
 }
 
 export async function GET() {

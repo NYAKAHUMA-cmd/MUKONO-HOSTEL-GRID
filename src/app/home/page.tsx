@@ -29,12 +29,14 @@ export default function HomePage() {
             <Link
               href="/admin/login"
               className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-white transition hover:bg-white/20"
+              style={{ fontFamily: '"Times New Roman", Times, serif' }}
             >
               Admin Login
             </Link>
             <Link
               href="/home"
               className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-white transition hover:bg-white/20"
+              style={{ fontFamily: '"Times New Roman", Times, serif' }}
             >
               Find a Room
             </Link>

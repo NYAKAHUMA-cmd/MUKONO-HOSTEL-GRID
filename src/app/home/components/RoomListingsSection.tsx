@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import AppImage from '../../../components/ui/AppImage';
 import Icon from '../../../components/ui/AppIcon';
 import Link from 'next/link';
-import type { HostelData } from '../../../lib/hostelData';
+import { sortHostelsByBoost, type HostelData } from '../../../lib/hostelData';
 
 type RoomStatus = 'available' | 'soon_available' | 'full';
 type FilterType = 'All' | 'Self-Contained' | 'Shared' | 'Available' | 'Near Campus';
@@ -25,6 +25,25 @@ const defaultSafety: HostelData['safety'] = {
   gate_curfew: false,
   curfew_time: 'No curfew',
 };
+
+function normalizeHostel(hostel: HostelData): HostelData {
+  return {
+    ...hostel,
+    img: hostel.img || '/assets/images/no_image.png',
+    imgAlt: hostel.imgAlt || hostel.name || 'Hostel image',
+    distance_from_campus_minutes: typeof hostel.distance_from_campus_minutes === 'number' ? hostel.distance_from_campus_minutes : 0,
+    price_min: typeof hostel.price_min === 'number' ? hostel.price_min : 0,
+    price_max: typeof hostel.price_max === 'number' ? hostel.price_max : 0,
+    self_contained: !!hostel.self_contained,
+    room_status: ['available', 'soon_available', 'full'].includes(hostel.room_status) ? hostel.room_status : 'available',
+    subscription_status: hostel.subscription_status || 'trial',
+    safety: { ...defaultSafety, ...(hostel.safety ?? {}) },
+    imgAlt: hostel.imgAlt || hostel.name || 'Hostel image',
+    walkDistance: hostel.walkDistance || 'Distance unavailable',
+    statusLabel: hostel.statusLabel || (hostel.room_status === 'available' ? 'Rooms Available' : hostel.room_status === 'soon_available' ? 'Coming Soon' : 'Full'),
+    is_boosted: typeof hostel.is_boosted === 'boolean' ? hostel.is_boosted : false,
+  };
+}
 
 function formatPrice(n: number): string {
   return n.toLocaleString('en-UG');
@@ -92,7 +111,8 @@ const HostelListingsSection: React.FC = () => {
     };
   }, []);
 
-  const visibleHostels = hostels.filter((h: HostelData) => h.subscription_status !== 'lapsed');
+  const normalizedHostels = hostels.map((hostel) => normalizeHostel(hostel));
+  const visibleHostels = normalizedHostels.filter((h: HostelData) => h.subscription_status !== 'lapsed');
 
   const filtered = visibleHostels.filter((h: HostelData) => {
     if (activeFilter === 'All') return true;
@@ -102,6 +122,8 @@ const HostelListingsSection: React.FC = () => {
     if (activeFilter === 'Near Campus') return h.distance_from_campus_minutes <= 7;
     return true;
   });
+
+  const sortedHostels = sortHostelsByBoost(filtered);
 
   return (
     <section id="listings" ref={sectionRef} className="py-24 bg-cream relative">
@@ -146,7 +168,7 @@ const HostelListingsSection: React.FC = () => {
           <div className="py-16 text-center text-red-600">{error}</div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 stagger-children">
-            {filtered.map((hostel, i) => {
+            {sortedHostels.map((hostel, i) => {
             const status = statusConfig[hostel.room_status];
             return (
               <div

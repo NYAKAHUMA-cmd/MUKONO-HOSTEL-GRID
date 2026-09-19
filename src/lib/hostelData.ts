@@ -1,5 +1,6 @@
 export type RoomStatus = 'available' | 'soon_available' | 'full';
 export type SubscriptionStatus = 'trial' | 'active' | 'lapsed';
+export type PipelineStatus = 'prospective' | 'visited' | 'photos_pending' | 'owner_contacted' | 'ready_for_listing';
 
 export interface SafetyFeatures {
   fence: boolean;
@@ -37,6 +38,8 @@ export interface HostelData {
   subscription_status: SubscriptionStatus;
   trial_start_date: string;
   subscription_expiry_date: string;
+  pipeline_status: PipelineStatus;
+  is_boosted: boolean;
 }
 
 export const hostelData: HostelData[] = [
@@ -85,6 +88,8 @@ export const hostelData: HostelData[] = [
     subscription_status: 'lapsed',
     trial_start_date: '2025-02-01',
     subscription_expiry_date: '2025-06-01',
+    pipeline_status: 'ready_for_listing',
+    is_boosted: false,
   },
   {
     id: 'h2',
@@ -131,6 +136,8 @@ export const hostelData: HostelData[] = [
     subscription_status: 'lapsed',
     trial_start_date: '2025-01-01',
     subscription_expiry_date: '2026-01-01',
+    pipeline_status: 'visited',
+    is_boosted: false,
   },
   {
     id: 'h3',
@@ -177,6 +184,8 @@ export const hostelData: HostelData[] = [
     subscription_status: 'trial',
     trial_start_date: '2025-03-01',
     subscription_expiry_date: '2025-07-01',
+    pipeline_status: 'photos_pending',
+    is_boosted: false,
   },
   {
     id: 'h4',
@@ -223,6 +232,8 @@ export const hostelData: HostelData[] = [
     subscription_status: 'active',
     trial_start_date: '2024-12-01',
     subscription_expiry_date: '2026-12-01',
+    pipeline_status: 'owner_contacted',
+    is_boosted: false,
   },
   {
     id: 'h5',
@@ -269,6 +280,8 @@ export const hostelData: HostelData[] = [
     subscription_status: 'active',
     trial_start_date: '2024-09-01',
     subscription_expiry_date: '2026-09-01',
+    pipeline_status: 'ready_for_listing',
+    is_boosted: true,
   },
   {
     id: 'h6',
@@ -315,6 +328,7 @@ export const hostelData: HostelData[] = [
     subscription_status: 'active',
     trial_start_date: '2025-01-15',
     subscription_expiry_date: '2026-01-15',
+    is_boosted: false,
   },
 ];
 
@@ -360,9 +374,27 @@ export function addHostel(newHostel: Omit<HostelData, 'id' | 'priceLabel' | 'pri
         alt: `${newHostel.name} hostel exterior`,
       },
     ],
+    is_boosted: newHostel.is_boosted ?? false,
+    pipeline_status: newHostel.pipeline_status ?? 'prospective',
   };
 
   hostelData.push(hostel);
   hostelMap[hostel.id] = hostel;
   return hostel;
+}
+
+export function sortHostelsByBoost(hostels: HostelData[]): HostelData[] {
+  const subscriptionRank: Record<SubscriptionStatus, number> = { active: 0, trial: 1, lapsed: 2 };
+  return [...hostels].sort((a, b) => {
+    if (a.is_boosted !== b.is_boosted) {
+      return a.is_boosted ? -1 : 1;
+    }
+    if (a.subscription_status !== b.subscription_status) {
+      return subscriptionRank[a.subscription_status] - subscriptionRank[b.subscription_status];
+    }
+    if (a.distance_from_campus_minutes !== b.distance_from_campus_minutes) {
+      return a.distance_from_campus_minutes - b.distance_from_campus_minutes;
+    }
+    return a.name.localeCompare(b.name);
+  });
 }

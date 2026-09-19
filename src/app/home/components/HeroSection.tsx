@@ -37,7 +37,7 @@ const HeroSection: React.FC = () => {
       {/* Background */}
       <div className="absolute inset-0 z-0">
         <AppImage
-          src="https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=1600&q=80"
+          src="https://www.hostelz.com/pics/imported/listings/webp_big/57/5727557.webp"
           alt="Student hostel exterior in Mukono district near Uganda Christian University campus"
           fill
           className="object-cover object-center"
@@ -85,11 +85,11 @@ const HeroSection: React.FC = () => {
           </div>
 
           {/* Search / Filter bar */}
-          <div className="glass-cream rounded-3xl shadow-navy-lg max-w-2xl stat-reveal-2">
+          <div className="glass-cream rounded-3xl shadow-navy-lg max-w-2xl stat-reveal-2 bg-white/90 backdrop-blur-xl">
             <div className="flex flex-col md:flex-row items-stretch divide-y md:divide-y-0 md:divide-x divide-navy/8">
               {/* Price */}
-              <div className="flex-1 px-5 py-4 hover:bg-white/40 rounded-t-3xl md:rounded-l-3xl md:rounded-t-none transition-colors">
-                <label className="block text-2xs uppercase tracking-widest2 font-bold text-ochre mb-1.5">
+              <div className="flex-1 px-5 py-4 hover:bg-white/50 rounded-t-3xl md:rounded-l-3xl md:rounded-t-none transition-colors">
+                <label className="block text-2xs uppercase tracking-widest2 font-bold text-navy mb-1.5">
                   Max Price (UGX)
                 </label>
                 <select
@@ -98,7 +98,9 @@ const HeroSection: React.FC = () => {
                   className="w-full bg-transparent border-none outline-none text-navy text-sm font-medium font-sans appearance-none cursor-pointer"
                   aria-label="Select maximum price"
                 >
-                  <option value="">Any price</option>
+                  <option value="" className="text-amber-500" style={{ color: '#d4af37' }}>
+                    Any price
+                  </option>
                   <option value="200000">Up to 200,000</option>
                   <option value="350000">Up to 350,000</option>
                   <option value="500000">Up to 500,000</option>
@@ -107,8 +109,8 @@ const HeroSection: React.FC = () => {
               </div>
 
               {/* Self-contained */}
-              <div className="flex-1 px-5 py-4 hover:bg-white/40 transition-colors">
-                <label className="block text-2xs uppercase tracking-widest2 font-bold text-ochre mb-1.5">
+              <div className="flex-1 px-5 py-4 hover:bg-white/70 transition-colors">
+                <label className="block text-2xs uppercase tracking-widest2 font-bold text-navy mb-1.5">
                   Room Type
                 </label>
                 <select
@@ -117,15 +119,17 @@ const HeroSection: React.FC = () => {
                   className="w-full bg-transparent border-none outline-none text-navy text-sm font-medium font-sans appearance-none cursor-pointer"
                   aria-label="Select room type"
                 >
-                  <option value="any">Any type</option>
+                  <option value="any" className="text-amber-500" style={{ color: '#d4af37' }}>
+                    Any type
+                  </option>
                   <option value="self">Self-contained</option>
                   <option value="shared">Shared facilities</option>
                 </select>
               </div>
 
               {/* Distance */}
-              <div className="flex-1 px-5 py-4 hover:bg-white/40 transition-colors">
-                <label className="block text-2xs uppercase tracking-widest2 font-bold text-ochre mb-1.5">
+              <div className="flex-1 px-5 py-4 hover:bg-white/70 transition-colors">
+                <label className="block text-2xs uppercase tracking-widest2 font-bold text-navy mb-1.5">
                   Distance from UCU
                 </label>
                 <select
@@ -134,7 +138,9 @@ const HeroSection: React.FC = () => {
                   className="w-full bg-transparent border-none outline-none text-navy text-sm font-medium font-sans appearance-none cursor-pointer"
                   aria-label="Select max walking distance"
                 >
-                  <option value="">Any distance</option>
+                  <option value="" className="text-amber-500" style={{ color: '#d4af37' }}>
+                    Any distance
+                  </option>
                   <option value="5">Within 5 min walk</option>
                   <option value="10">Within 10 min walk</option>
                   <option value="20">Within 20 min walk</option>
