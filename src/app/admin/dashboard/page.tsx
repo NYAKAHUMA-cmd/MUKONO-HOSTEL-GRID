@@ -317,6 +317,37 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Toggle premium placement for this hostel.
+  // NOTE: Payment gating for premium placement is NOT implemented yet — this is a direct toggle.
+  const handleBoostToggle = async () => {
+    if (!hostel) return;
+
+    const newValue = !hostel.is_boosted;
+    setBoostSaving(true);
+    setBoostMessage('');
+
+    try {
+      const response = await fetch(`/api/hostels/${encodeURIComponent(hostel.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_boosted: newValue }),
+      });
+
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({}));
+        throw new Error(json?.error || 'Unable to update premium placement');
+      }
+
+      const updated = (await response.json()) as HostelData;
+      setHostel(updated);
+      setBoostMessage(updated.is_boosted ? 'Premium placement enabled.' : 'Premium placement disabled.');
+    } catch (error) {
+      setBoostMessage(error instanceof Error ? error.message : 'Unable to update premium placement.');
+    } finally {
+      setBoostSaving(false);
+    }
+  };
+
   const handleDeletePhoto = async (id: string) => {
     if (!hostel) return;
 

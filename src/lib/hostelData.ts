@@ -328,6 +328,7 @@ export const hostelData: HostelData[] = [
     subscription_status: 'active',
     trial_start_date: '2025-01-15',
     subscription_expiry_date: '2026-01-15',
+    pipeline_status: 'prospective',
     is_boosted: false,
   },
 ];

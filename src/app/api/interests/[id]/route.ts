@@ -23,7 +23,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const { data, error } = await supabase
-    .from<InterestRequest>('interest_requests')
+    .from('interest_requests')
     .update({ status })
     .eq('id', id)
     .select()

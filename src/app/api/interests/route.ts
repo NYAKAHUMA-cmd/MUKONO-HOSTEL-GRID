@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     return NextResponse.json(getInterestRequests({ hostel_id: hostelId, status }));
   }
 
-  const query = supabase.from<InterestRequest>('interest_requests').select('*').order('created_at', { ascending: false });
+  const query = supabase.from('interest_requests').select('*').order('created_at', { ascending: false });
 
   if (hostelId) query.eq('hostel_id', hostelId);
   if (status) query.eq('status', status);
