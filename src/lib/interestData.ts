@@ -54,3 +54,11 @@ export function updateInterestRequestStatus(id: string, status: InterestStatus) 
   interestRequests[index] = { ...interestRequests[index], status };
   return interestRequests[index];
 }
+
+export function deleteInterestRequestsByHostelId(hostelId: string) {
+  for (let i = interestRequests.length - 1; i >= 0; i -= 1) {
+    if (interestRequests[i].hostel_id === hostelId) {
+      interestRequests.splice(i, 1);
+    }
+  }
+}

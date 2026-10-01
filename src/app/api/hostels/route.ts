@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addHostel, hostelData, sortHostelsByBoost, type HostelData } from '../../../lib/hostelData';
+import { addHostel, hostelData, mapHostelInputToSupabaseRecord, sortHostelsByBoost, type HostelData } from '../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured, getFirebaseAdminAuth } from '../../../lib/firebaseAdmin';
 
@@ -94,29 +94,9 @@ export async function POST(request: Request) {
     }
 
     const insertPayload = {
-      name: hostelInput.name,
-      price_min: hostelInput.price_min,
-      price_max: hostelInput.price_max,
-      self_contained: hostelInput.self_contained,
-      distance_from_campus_minutes: hostelInput.distance_from_campus_minutes,
-      room_status: hostelInput.room_status,
-      verified: hostelInput.verified,
-      safety: hostelInput.safety,
-      img: hostelInput.img,
-      imgAlt: hostelInput.imgAlt,
-      contact: hostelInput.contact,
-      walkDistance: hostelInput.walkDistance,
-      houseRules: hostelInput.houseRules,
-      mapsUrl: hostelInput.mapsUrl,
-      gpsPin: hostelInput.gpsPin,
-      phone: hostelInput.phone,
-      whatsapp: hostelInput.whatsapp,
-      subscription_status: hostelInput.subscription_status ?? 'trial',
-      trial_start_date: hostelInput.trial_start_date ?? new Date().toISOString().slice(0, 10),
-      subscription_expiry_date: hostelInput.subscription_expiry_date ?? new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10),
-      pipeline_status: hostelInput.pipeline_status ?? 'prospective',
-      is_boosted: hostelInput.is_boosted ?? false,
-      photos: Array.isArray(hostelInput.photoGallery) ? hostelInput.photoGallery.map((p) => p.src) : [],
+      ...Object.fromEntries(
+        Object.entries(mapHostelInputToSupabaseRecord(hostelInput)).filter(([, value]) => value !== undefined)
+      ),
       admin_uid: adminUid ?? null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),

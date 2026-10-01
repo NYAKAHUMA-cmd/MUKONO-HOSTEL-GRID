@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
-import { hostelData, type HostelData } from '../../../../lib/hostelData';
+import { hostelData, normalizeHostelRecord, mapHostelInputToSupabaseRecord, type HostelData } from '../../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured } from '../../../../lib/firebaseAdmin';
+import { deleteInterestRequestsByHostelId } from '../../../../lib/interestData';
+import { deleteReportsByHostelId } from '../../../../lib/reportData';
 
 const defaultSafety: HostelData['safety'] = {
   fence: false,
@@ -79,7 +81,7 @@ async function getHostel(id: string) {
     throw error;
   }
 
-  return data ? normalizeSafety(data as Partial<HostelData>) : null;
+  return data ? normalizeHostelRecord(data as Record<string, unknown>) : null;
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -134,9 +136,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     );
   }
 
+  const updatePayload = Object.fromEntries(
+    Object.entries(mapHostelInputToSupabaseRecord(body)).filter(([, value]) => value !== undefined)
+  );
+
   const { data, error } = await supabase
     .from('hostels')
-    .update({ ...body, updated_at: new Date().toISOString() })
+    .update({ ...updatePayload, updated_at: new Date().toISOString() })
     .eq('id', id)
     .select()
     .maybeSingle();
@@ -153,6 +159,65 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   return NextResponse.json(responsePayload);
 }
 
+function removeLocalHostel(id: string) {
+  const index = hostelData.findIndex((hostel) => hostel.id === id);
+  if (index === -1) {
+    return false;
+  }
+  hostelData.splice(index, 1);
+  return true;
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const supabase = getSupabaseAdmin();
+
+  if (!supabase) {
+    const removed = removeLocalHostel(id);
+    if (!removed) {
+      return NextResponse.json({ error: 'Hostel not found' }, { status: 404 });
+    }
+
+    deleteInterestRequestsByHostelId(id);
+    deleteReportsByHostelId(id);
+
+    return NextResponse.json({ success: true, message: 'Hostel deleted successfully.' });
+  }
+
+  const { data: existingHostel, error: existingError } = await supabase.from('hostels').select('id').eq('id', id).maybeSingle();
+  if (existingError) {
+    return NextResponse.json({ error: existingError.message }, { status: 500 });
+  }
+
+  if (!existingHostel) {
+    return NextResponse.json({ error: 'Hostel not found' }, { status: 404 });
+  }
+
+  const { error: interestsError } = await supabase.from('interest_requests').delete().eq('hostel_id', id);
+  if (interestsError) {
+    return NextResponse.json({ error: interestsError.message }, { status: 500 });
+  }
+
+  deleteReportsByHostelId(id);
+
+  const { data: deletedHostel, error: deleteError } = await supabase
+    .from('hostels')
+    .delete()
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+
+  if (deleteError) {
+    return NextResponse.json({ error: deleteError.message }, { status: 500 });
+  }
+
+  if (!deletedHostel) {
+    return NextResponse.json({ error: 'Hostel not found' }, { status: 404 });
+  }
+
+  return NextResponse.json({ success: true, message: 'Hostel deleted successfully.', hostel: deletedHostel });
+}
+
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const body = await request.json();
@@ -162,11 +227,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Supabase is not configured' }, { status: 500 });
   }
 
-  const { data, error } = await supabase
-    .from('hostels')
-    .upsert({ id, ...body, updated_at: new Date().toISOString() })
-    .select()
-    .maybeSingle();
+  const upsertPayload = {
+    id,
+    ...Object.fromEntries(Object.entries(mapHostelInputToSupabaseRecord(body)).filter(([, value]) => value !== undefined)),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase.from('hostels').upsert(upsertPayload).select().maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json(data);
