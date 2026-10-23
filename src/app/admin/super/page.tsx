@@ -7,6 +7,7 @@ import Icon from '../../../components/ui/AppIcon';
 import AdminGuard from '../../../components/AdminGuard';
 import { signOutAdmin } from '../../../lib/adminAuth';
 import { getAllHostels, type HostelData, type PipelineStatus } from '../../../lib/hostelData';
+import { generatePassword, generateUsername } from '../../../lib/credentials';
 
 type SuperAdminRole = 'super_admin' | 'hostel_admin';
 
@@ -17,15 +18,6 @@ const PIPELINE_OPTIONS: { value: PipelineStatus; label: string }[] = [
   { value: 'owner_contacted', label: 'Owner Contacted' },
   { value: 'ready_for_listing', label: 'Ready for Listing' },
 ];
-
-function generateUsername(hostelName: string): string {
-  const normalized = hostelName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
-  return normalized ? `${normalized}_admin` : 'hostel_admin';
-}
-
-function generatePassword(): string {
-  return `mhg${Math.floor(1000 + Math.random() * 9000)}`;
-}
 
 interface AdminUser {
   id: string;
