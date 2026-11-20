@@ -47,7 +47,7 @@ export default function AdminLoginPage() {
     };
   }, []);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!username.trim() || !password.trim()) {
       setErrorMessage('Please enter your username and password.');
@@ -59,7 +59,26 @@ export default function AdminLoginPage() {
       return;
     }
 
-    signInAdmin(selectedRole === 'super' ? 'super_admin' : 'hostel_admin', selectedHostelId);
+    const role = selectedRole === 'super' ? 'super_admin' : 'hostel_admin';
+
+    try {
+      const response = await fetch('/api/admin/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, hostelId: role === 'hostel_admin' ? selectedHostelId : undefined }),
+      });
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { message?: string };
+        setErrorMessage(body.message || 'Could not start a session.');
+        return;
+      }
+    } catch {
+      setErrorMessage('Could not reach the server to start a session.');
+      return;
+    }
+
+    signInAdmin(role, selectedHostelId);
     if (selectedRole === 'super') {
       router.replace('/admin/super');
     } else {

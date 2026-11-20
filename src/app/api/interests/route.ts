@@ -1,14 +1,23 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { addInterestRequest, getInterestRequests, type InterestRequest, type PreferredRoomType, type InterestStatus } from '../../../lib/interestData';
+import { requireAdmin } from '../../../lib/requireAdmin';
 
 const validStatuses: InterestStatus[] = ['new', 'acknowledged', 'contacted', 'closed'];
 const validRoomTypes: PreferredRoomType[] = ['any', 'self-contained', 'shared'];
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const hostelId = url.searchParams.get('hostel_id') || undefined;
   const status = (url.searchParams.get('status') as InterestStatus) || undefined;
+
+  const guard = await requireAdmin();
+  if ('response' in guard) return guard.response;
+
+  // A hostel admin only ever sees its own hostel, whatever the query string says.
+  const hostelId =
+    guard.session.role === 'hostel_admin'
+      ? guard.session.hostelId
+      : url.searchParams.get('hostel_id') || undefined;
 
   if (status && !validStatuses.includes(status)) {
     return NextResponse.json({ error: 'Invalid status filter' }, { status: 400 });

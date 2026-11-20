@@ -29,7 +29,9 @@ src/
   lib/
     supabaseAdmin.ts    server-only Supabase client
     hostelData.ts       types, record normalisation, ranking
-    adminAuth.ts        admin session helpers
+    adminAuth.ts        client session cache helpers
+    sessionToken.ts     HMAC signing and verification of session tokens
+    requireAdmin.ts     route guards (requireAdmin, requireSuperAdmin)
     dashboardFormat.ts  date and image-file helpers used by the admin UI
     cloudinary.ts       unsigned Cloudinary upload
   components/ui/        shared presentation components
@@ -66,6 +68,8 @@ npm run dev
 
 The site serves on <http://localhost:4028>.
 
+`ADMIN_SESSION_SECRET` is required for admin sign-in — any long random string.
+
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are required for live data. The service-role
 key is server-side only and must never be exposed to the browser.
 
@@ -87,21 +91,44 @@ npm run lint         # eslint
 npm test             # unit tests (vitest)
 ```
 
+## Auth model
+
+Sign-in posts to `POST /api/admin/session`, which sets an HMAC-signed, `httpOnly`
+`SameSite=Lax` cookie (`mhg_admin_session`). The signature is verified on every protected
+request by `requireAdmin` / `requireSuperAdmin`, and `AdminGuard` gates admin pages on the
+server session rather than on stored client state.
+
+Scoping rules:
+
+- Public: listing reads, registering interest, submitting a report.
+- Any admin: interest reads and status changes. A hostel admin is *forced* to its own
+  `hostelId` regardless of the query string.
+- Super admin only: creating, assigning and anything cross-hostel.
+- A hostel admin may only `PATCH`/`DELETE` the hostel in its own token.
+
+Signing and expiry are covered by unit tests, including forged payloads, a flipped signature
+byte, expired tokens, a wrong secret, and failing closed with no secret set.
+
 ## API
 
-| Method | Route | Purpose |
-|---|---|---|
-| `GET` | `/api/hostels` | Public listings |
-| `POST` | `/api/hostels` | Create a listing |
-| `GET` | `/api/hostels/all` | All listings, including unlisted pipeline states |
-| `GET` | `/api/hostels/[id]` | Single listing |
-| `PATCH` | `/api/hostels/[id]` | Update a listing |
-| `DELETE` | `/api/hostels/[id]` | Delete a listing |
-| `POST` | `/api/hostels/[id]` | Assign a listing |
-| `GET` | `/api/interests` | Interest requests, filterable by hostel and status |
-| `POST` | `/api/interests` | Register interest |
-| `PATCH` | `/api/interests/[id]` | Advance a request through its status |
-| `POST` | `/api/reports` | Submit a listing report |
+`A` = any admin, `S` = super admin, `-` = public.
+
+| Method | Route | Auth | Purpose |
+|---|---|---|---|
+| `POST` | `/api/admin/session` | - | Sign in, sets the signed cookie |
+| `GET` | `/api/admin/session` | A | Current session |
+| `DELETE` | `/api/admin/session` | - | Sign out |
+| `GET` | `/api/hostels` | - | Public listings |
+| `POST` | `/api/hostels` | S | Create a listing |
+| `GET` | `/api/hostels/all` | - | All listings, including unlisted pipeline states |
+| `GET` | `/api/hostels/[id]` | - | Single listing |
+| `PATCH` | `/api/hostels/[id]` | A | Update a listing |
+| `DELETE` | `/api/hostels/[id]` | A | Delete a listing |
+| `POST` | `/api/hostels/[id]` | S | Assign a listing |
+| `GET` | `/api/interests` | A | Interest requests, scoped to the caller |
+| `POST` | `/api/interests` | - | Register interest |
+| `PATCH` | `/api/interests/[id]` | A | Advance a request through its status |
+| `POST` | `/api/reports` | - | Submit a listing report |
 
 ## Testing
 
@@ -116,10 +143,10 @@ npm test
 
 Honest edge of the current state — each is a deliberate scope line, not an oversight:
 
-- **Admin auth is client-side only.** `adminAuth.ts` stores `{ role, hostelId }` in
-  `localStorage` and the admin pages gate on it, but the API routes do not yet verify a
-  token. Anyone can `curl` a `PATCH`. Fixing this means signed cookies or a JWT verified in
-  the route handlers.
+- **Sign-in is role selection, not credential checking.** The login screen still accepts any
+  username and password and the visitor picks a role; there is no password store or
+  `bcrypt` check against a user table. The *session* is signed and the API is guarded, so
+  the boundary is real — but anyone who can reach the form can pick "super admin".
 - **The `edit` and `subscription` admin tabs render nothing.** Both tab buttons and the
   matching `activeTab` values exist and are wired, but only `overview`, `interests` and
   `photos` have a render block — so those two tabs fall through to an empty panel.
