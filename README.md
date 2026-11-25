@@ -1,5 +1,7 @@
 # Mukono Hostel Grid
 
+[![CI](https://github.com/NYAKAHUMA-cmd/MUKONO-HOSTEL-GRID/actions/workflows/ci.yml/badge.svg)](https://github.com/NYAKAHUMA-cmd/MUKONO-HOSTEL-GRID/actions/workflows/ci.yml)
+
 A hostel-listing application for students in Mukono, Uganda. Students browse verified
 listings, compare rent, distance and safety features, and register interest in a room;
 hostel owners get a role-gated portal to manage their own listing.
