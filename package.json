@@ -58,12 +58,13 @@
     "@supabase/supabase-js": "^2.112.1",
     "@tailwindcss/forms": "^0.5.10",
     "@tailwindcss/typography": "^0.5.16",
+    "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.2",
+    "firebase-admin": "^14.2.0",
     "next": "^15.5.22",
     "react": "19.0.3",
     "react-dom": "19.0.3",
-    "recharts": "^2.15.2",
-    "firebase-admin": "^14.2.0"
+    "recharts": "^2.15.2"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
@@ -78,14 +79,14 @@
     "eslint-config-next": "^15.2.4",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-prettier": "^5.2.6",
+    "jsdom": "^26.1.0",
     "postcss": "8.4.8",
     "prettier": "^3.5.3",
     "tailwindcss": "3.4.6",
     "tailwindcss-animate": "^1.0.7",
     "ts-node": "^10.9.2",
     "typescript": "^5",
-    "vitest": "^3.2.4",
-    "jsdom": "^26.1.0"
+    "vitest": "^3.2.4"
   },
   "allowScripts": {
     "sharp@0.33.5": true,

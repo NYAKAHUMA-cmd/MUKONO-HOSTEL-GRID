@@ -59,31 +59,30 @@ export default function AdminLoginPage() {
       return;
     }
 
-    const role = selectedRole === 'super' ? 'super_admin' : 'hostel_admin';
+    let role: 'hostel_admin' | 'super_admin';
 
     try {
       const response = await fetch('/api/admin/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role, hostelId: role === 'hostel_admin' ? selectedHostelId : undefined }),
+        body: JSON.stringify({ username, password, hostelId: selectedHostelId }),
       });
 
-      if (!response.ok) {
-        const body = (await response.json().catch(() => ({}))) as { message?: string };
+      const body = (await response.json().catch(() => ({}))) as { message?: string; role?: 'hostel_admin' | 'super_admin' };
+
+      if (!response.ok || !body.role) {
         setErrorMessage(body.message || 'Could not start a session.');
         return;
       }
+
+      role = body.role;
     } catch {
       setErrorMessage('Could not reach the server to start a session.');
       return;
     }
 
     signInAdmin(role, selectedHostelId);
-    if (selectedRole === 'super') {
-      router.replace('/admin/super');
-    } else {
-      router.replace('/admin/dashboard');
-    }
+    router.replace(role === 'super_admin' ? '/admin/super' : '/admin/dashboard');
   };
 
   return (
@@ -229,12 +228,15 @@ export default function AdminLoginPage() {
               <p className="mb-3 text-xs uppercase tracking-[0.24em] text-teal">Demo credentials</p>
               {selectedRole === 'super' ? (
                 <p>
-                  Super admin — username: <code className="rounded bg-white/90 px-1 py-0.5 text-xs">superadmin</code> / password:{' '}
-                  <code className="rounded bg-white/90 px-1 py-0.5 text-xs">admin123</code>
+                  Super admin — username: <code className="rounded bg-white/90 px-1 py-0.5 text-xs">super</code> / password:{' '}
+                  <code className="rounded bg-white/90 px-1 py-0.5 text-xs">super123</code>
                 </p>
               ) : (
                 <>
-                  <p>Hostel admin — any username & password.</p>
+                  <p>
+                    Hostel admin — username: <code className="rounded bg-white/90 px-1 py-0.5 text-xs">hostel</code> / password:{' '}
+                    <code className="rounded bg-white/90 px-1 py-0.5 text-xs">hostel123</code>
+                  </p>
                   <p className="mt-3 text-sm text-graphite/80">Managing: {hostels.find((hostel) => hostel.id === selectedHostelId)?.name ?? 'Select a hostel'}</p>
                 </>
               )}

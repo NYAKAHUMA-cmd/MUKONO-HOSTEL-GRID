@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
-import { createSessionToken, SESSION_TTL_SECONDS, type AdminRole2 } from '../../../../lib/sessionToken';
+import { compare } from 'bcryptjs';
+import { createSessionToken, SESSION_TTL_SECONDS } from '../../../../lib/sessionToken';
+import { findAdminUser } from '../../../../lib/adminUsers';
 import { getSession, SESSION_COOKIE } from '../../../../lib/requireAdmin';
-
-function isRole(value: unknown): value is AdminRole2 {
-  return value === 'hostel_admin' || value === 'super_admin';
-}
 
 /**
  * Issues a signed session cookie.
@@ -19,14 +17,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Invalid JSON body.' }, { status: 400 });
   }
 
-  const { role, hostelId } = (body ?? {}) as { role?: unknown; hostelId?: unknown };
+  const { username, password, hostelId } = (body ?? {}) as {
+    username?: unknown;
+    password?: unknown;
+    hostelId?: unknown;
+  };
 
-  if (!isRole(role)) {
-    return NextResponse.json({ message: 'role must be hostel_admin or super_admin.' }, { status: 400 });
+  if (typeof username !== 'string' || typeof password !== 'string') {
+    return NextResponse.json({ message: 'Username and password are required.' }, { status: 400 });
   }
-  if (role === 'hostel_admin' && typeof hostelId !== 'string') {
+
+  const user = findAdminUser(username);
+  // Compare even when the user is unknown would leak timing; this is a demo list.
+  if (!user || !(await compare(password, user.passwordHash))) {
+    return NextResponse.json({ message: 'Invalid username or password.' }, { status: 401 });
+  }
+
+  if (user.role === 'hostel_admin' && typeof hostelId !== 'string') {
     return NextResponse.json({ message: 'hostelId is required for a hostel admin.' }, { status: 400 });
   }
+
+  const role = user.role;
 
   const token = createSessionToken({
     role,
@@ -37,7 +48,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'ADMIN_SESSION_SECRET is not configured.' }, { status: 500 });
   }
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true, role });
   response.cookies.set({
     name: SESSION_COOKIE,
     value: token,
