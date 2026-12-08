@@ -33,6 +33,8 @@ src/
     hostelData.ts       types, record normalisation, ranking
     adminAuth.ts        client session cache helpers
     sessionToken.ts     HMAC signing and verification of session tokens
+    adminPolicy.ts      pure authorisation rules
+    adminUsers.ts       demo accounts with bcrypt digests
     requireAdmin.ts     route guards (requireAdmin, requireSuperAdmin)
     dashboardFormat.ts  date and image-file helpers used by the admin UI
     cloudinary.ts       unsigned Cloudinary upload
@@ -95,10 +97,18 @@ npm test             # unit tests (vitest)
 
 ## Auth model
 
-Sign-in posts to `POST /api/admin/session`, which sets an HMAC-signed, `httpOnly`
-`SameSite=Lax` cookie (`mhg_admin_session`). The signature is verified on every protected
-request by `requireAdmin` / `requireSuperAdmin`, and `AdminGuard` gates admin pages on the
-server session rather than on stored client state.
+Sign-in posts credentials to `POST /api/admin/session`, which verifies the password against a
+bcrypt digest, then sets an HMAC-signed, `httpOnly`, `SameSite=Lax` cookie
+(`mhg_admin_session`). The signature is verified on every protected request by `requireAdmin` /
+`requireSuperAdmin`, and `AdminGuard` gates admin pages on the server session rather than on
+stored client state.
+
+Two demo accounts are served from `src/lib/adminUsers.ts` in place of a `users` table:
+`super` / `super123` (super admin) and `hostel` / `hostel123` (hostel admin, pick a hostel to
+manage). The digests are real bcrypt; only the storage is hard-coded.
+
+The rules live in `src/lib/adminPolicy.ts` as pure functions and are unit-tested there — a hostel
+admin is pinned to its own `hostelId` whatever the request says.
 
 Scoping rules:
 
@@ -145,10 +155,9 @@ npm test
 
 Honest edge of the current state — each is a deliberate scope line, not an oversight:
 
-- **Sign-in is role selection, not credential checking.** The login screen still accepts any
-  username and password and the visitor picks a role; there is no password store or
-  `bcrypt` check against a user table. The *session* is signed and the API is guarded, so
-  the boundary is real — but anyone who can reach the form can pick "super admin".
+- **Users are a hard-coded list.** `adminUsers.ts` stands in for a `users` table, so accounts
+  cannot be added without a redeploy and there is no password reset. The bcrypt comparison
+  itself is real.
 - **The `edit` and `subscription` admin tabs render nothing.** Both tab buttons and the
   matching `activeTab` values exist and are wired, but only `overview`, `interests` and
   `photos` have a render block — so those two tabs fall through to an empty panel.
@@ -160,6 +169,11 @@ Honest edge of the current state — each is a deliberate scope line, not an ove
   preset can upload into the account.
 - Subscription and pipeline transitions are set manually by the super admin; there is no
   scheduler or billing integration.
+
+## Further reading
+
+`docs/DECISIONS.md` records why the notable choices here were made and what the alternatives
+would have cost.
 
 ## Licence
 

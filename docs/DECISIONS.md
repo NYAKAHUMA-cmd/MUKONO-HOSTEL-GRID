@@ -1,0 +1,68 @@
+# Decisions
+
+Short records of the choices in this codebase that had reasonable alternatives. Written so the
+reasoning is inspectable rather than inferred from the diff.
+
+## Data: Supabase over Firestore
+
+The app started on Firestore and moved to Supabase. Firestore's client SDK made it easy to read
+from components, which meant authorisation lived in the browser and the shape of a listing was
+never enforced. Postgres gave typed columns, real migrations and a server-only client. The
+migration is in `migrations/`.
+
+## All writes go through route handlers
+
+Even where Supabase could be called from the browser, writes go through `/api/*`. One place to
+check a session, one place to validate, one place to normalise. The cost is an extra hop; the
+benefit is that the authorisation boundary is not scattered.
+
+## `normalizeHostelRecord` before the client
+
+Rows arrive from Postgres with columns missing or wrongly typed (a price as a string, an
+enum with an unknown value). Normalising at the boundary makes `HostelData` total, so components
+never need optional chaining for data the UI always expects. Unknown enum values fall back and
+photos are filtered to strings.
+
+## Ranking as a named function
+
+`sortHostelsByBoost` is deliberately not an inline `.sort()` in a component. Business order
+(boost → subscription state → distance → name) is arguable, reviewable and testable once, instead
+of being reimplemented slightly differently in three places. It copies the array so callers are
+not surprised by mutation.
+
+## Signed cookie over a JWT library
+
+Sessions are an HMAC-signed payload in an `httpOnly`, `SameSite=Lax` cookie. A JWT would have
+added a dependency and base64 header noise for the same guarantee at this size: the token is
+opaque to the client and cannot be forged without the secret. `verifySessionToken` compares with
+`timingSafeEqual`, rejects a token with no expiry, and fails closed when `ADMIN_SESSION_SECRET`
+is unset.
+
+## Authorisation as a pure policy
+
+`adminPolicy.ts` holds the rules and `requireAdmin.ts` only reads the cookie. The rule that a
+hostel admin is pinned to its own `hostelId` is then testable without a request, and route files
+stay thin.
+
+## Users hard-coded, passwords hashed
+
+`adminUsers.ts` is a stand-in for a `users` table. The digests are real bcrypt, so the comparison
+path is the production one; only the storage is a constant list. Replacing it means a table plus a
+seed script, not a rewrite of the login flow.
+
+## Image URLs, not blobs
+
+Listings store URLs. Uploads go to Cloudinary through an unsigned preset from the browser, which
+keeps binary handling out of the route handlers. The trade-off is that anyone holding the preset
+can upload into the account.
+
+## Interest requests scoped by session, not query string
+
+`GET /api/interests` accepts a `hostel_id`, but for a hostel admin the session wins. Trusting the
+query string alone would let one admin read another's enquiries by editing the URL.
+
+## Client state kept, but not trusted
+
+`localStorage` still caches the current role so the UI can render immediately, but `AdminGuard`
+re-checks the server session on mount and redirects when it is gone. Client state is a cache, not
+an authority.
