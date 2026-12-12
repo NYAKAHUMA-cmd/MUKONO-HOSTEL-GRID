@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { hostelData, normalizeHostelRecord, mapHostelInputToSupabaseRecord, type HostelData } from '../../../../lib/hostelData';
+import { hostelData, normalizeHostelRecord, mapHostelInputToSupabaseRecord, updateLocalHostel, removeLocalHostelData, type HostelData } from '../../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured } from '../../../../lib/firebaseAdmin';
 import { deleteInterestRequestsByHostelId } from '../../../../lib/interestData';
@@ -104,7 +104,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return NextResponse.json({ error: 'Supabase is not configured' }, { status: 500 });
+    const updated = updateLocalHostel(id, body ?? {});
+    if (!updated) {
+      return NextResponse.json({ error: 'Hostel not found' }, { status: 404 });
+    }
+    return NextResponse.json(updated);
   }
 
   const { data: existingHostel, error: fetchError } = await supabase
@@ -162,15 +166,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   return NextResponse.json(responsePayload);
 }
 
-function removeLocalHostel(id: string) {
-  const index = hostelData.findIndex((hostel) => hostel.id === id);
-  if (index === -1) {
-    return false;
-  }
-  hostelData.splice(index, 1);
-  return true;
-}
-
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const guard = await requireAdmin(id);
@@ -178,7 +173,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const supabase = getSupabaseAdmin();
 
   if (!supabase) {
-    const removed = removeLocalHostel(id);
+    const removed = removeLocalHostelData(id);
     if (!removed) {
       return NextResponse.json({ error: 'Hostel not found' }, { status: 404 });
     }

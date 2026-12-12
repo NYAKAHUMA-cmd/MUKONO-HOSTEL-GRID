@@ -492,13 +492,19 @@ export function getAllHostels(): HostelData[] {
   return hostelData;
 }
 
+const DEFAULT_HOSTEL_IMAGE = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=800&q=80';
+
 export function addHostel(newHostel: Omit<HostelData, 'id' | 'priceLabel' | 'priceRange' | 'roomType' | 'statusLabel' | 'mainImage' | 'photoGallery'>): HostelData {
   const nextId = `h${hostelData.length + 1}`;
+  const priceMin = toNumber(newHostel.price_min);
+  const priceMax = toNumber(newHostel.price_max);
   const hostel: HostelData = {
-    id: nextId,
     ...newHostel,
-    priceLabel: `UGX ${newHostel.price_min.toLocaleString()}`,
-    priceRange: `– ${newHostel.price_max.toLocaleString()} / month`,
+    id: nextId,
+    price_min: priceMin,
+    price_max: priceMax,
+    priceLabel: `UGX ${priceMin.toLocaleString()}`,
+    priceRange: `– ${priceMax.toLocaleString()} / month`,
     roomType: newHostel.self_contained ? 'Self-contained' : 'Shared',
     statusLabel:
       newHostel.room_status === 'available'
@@ -506,11 +512,12 @@ export function addHostel(newHostel: Omit<HostelData, 'id' | 'priceLabel' | 'pri
         : newHostel.room_status === 'soon_available'
         ? 'Coming Soon'
         : 'Full',
-    mainImage: newHostel.img,
+    img: newHostel.img || DEFAULT_HOSTEL_IMAGE,
+    mainImage: newHostel.img || DEFAULT_HOSTEL_IMAGE,
     photoGallery: [
       {
         id: `${nextId}-p1`,
-        src: newHostel.img,
+        src: newHostel.img || DEFAULT_HOSTEL_IMAGE,
         alt: `${newHostel.name} main room`,
       },
       {
@@ -531,6 +538,33 @@ export function addHostel(newHostel: Omit<HostelData, 'id' | 'priceLabel' | 'pri
   hostelData.push(hostel);
   hostelMap[hostel.id] = hostel;
   return hostel;
+}
+
+export function updateLocalHostel(id: string, patch: Record<string, unknown>): HostelData | null {
+  const index = hostelData.findIndex((hostel) => hostel.id === id);
+  if (index === -1) return null;
+
+  const merged = normalizeHostelRecord({
+    ...hostelData[index],
+    ...patch,
+    id,
+    safety: {
+      ...hostelData[index].safety,
+      ...((patch.safety as Record<string, unknown> | undefined) ?? {}),
+    },
+  });
+
+  hostelData[index] = merged;
+  hostelMap[id] = merged;
+  return merged;
+}
+
+export function removeLocalHostelData(id: string): boolean {
+  const index = hostelData.findIndex((hostel) => hostel.id === id);
+  if (index === -1) return false;
+  hostelData.splice(index, 1);
+  delete hostelMap[id];
+  return true;
 }
 
 export function sortHostelsByBoost(hostels: HostelData[]): HostelData[] {
