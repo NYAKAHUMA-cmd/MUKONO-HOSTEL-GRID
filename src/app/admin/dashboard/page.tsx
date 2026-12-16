@@ -19,6 +19,8 @@ import {
 import OverviewTab from './OverviewTab';
 import InterestsTab from './InterestsTab';
 import PhotosTab from './PhotosTab';
+import EditTab from './EditTab';
+import SubscriptionTab from './SubscriptionTab';
 import { addMonths, formatDate, formatTime, validateImageFile } from '../../../lib/dashboardFormat';
 import { uploadFileToCloudinary } from '../../../lib/cloudinary';
 
@@ -34,6 +36,7 @@ export default function AdminDashboardPage() {
   const [uploadError, setUploadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [boostSaving, setBoostSaving] = useState(false);
   const [boostMessage, setBoostMessage] = useState('');
 
@@ -156,6 +159,7 @@ export default function AdminDashboardPage() {
     if (!hostel) return;
 
     setSaving(true);
+    setSaveError('');
     try {
       const response = await fetch(`/api/hostels/${hostel.id}`, {
         method: 'PATCH',
@@ -175,7 +179,7 @@ export default function AdminDashboardPage() {
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
     } catch (error) {
-      setUploadError(error instanceof Error ? error.message : 'Unable to save listing.');
+      setSaveError(error instanceof Error ? error.message : 'Unable to save listing.');
     } finally {
       setSaving(false);
     }
@@ -486,6 +490,21 @@ export default function AdminDashboardPage() {
             onUpload={handleUploadPhoto}
             onDeletePhoto={handleDeletePhoto}
           />
+        )}
+
+        {activeTab === 'edit' && hostel && (
+          <EditTab
+            hostel={hostel}
+            saving={saving}
+            saveSuccess={saveSuccess}
+            errorMessage={saveError}
+            onChange={(patch) => setHostel((current) => (current ? { ...current, ...patch } : current))}
+            onSave={handleSaveListing}
+          />
+        )}
+
+        {activeTab === 'subscription' && hostel && (
+          <SubscriptionTab hostel={hostel} saving={saving} onRenew={handleRenew} />
         )}
 
       </div>
