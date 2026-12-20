@@ -37,7 +37,7 @@ const HeroSection: React.FC = () => {
       {/* Background */}
       <div className="absolute inset-0 z-0">
         <AppImage
-          src="https://www.hostelz.com/pics/imported/listings/webp_big/57/5727557.webp"
+          src="https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=1600&q=80"
           alt="Student hostel exterior in Mukono district near Uganda Christian University campus"
           fill
           className="object-cover object-center"
