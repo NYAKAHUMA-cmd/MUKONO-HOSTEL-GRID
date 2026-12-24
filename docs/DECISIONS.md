@@ -101,3 +101,21 @@ even though the build itself succeeds. Removed, so tracing roots at the project.
 `images.unoptimized` is on. Every listing image is already a sized CDN URL, and the serverless
 optimiser cannot fetch `images.unsplash.com` — it answers `INVALID_IMAGE_OPTIMIZE_REQUEST` and
 the image silently fails. `AppImage` already uses a plain `<img>` for external sources.
+
+## Fixed-size logos
+
+`<Image width={30} height={30} style={{ width: 'auto', height: 'auto' }}>` renders at the file's
+intrinsic size, not the declared one. The top bar logo is a ~920px PNG, so the "bar" became 952px
+tall and swallowed most of the viewport, hiding the tabs under it. Width and height are now set
+explicitly on the three logo usages.
+
+## Scroll padding under sticky chrome
+
+Because the admin chrome is sticky, a control scrolled into view could land behind it and take no
+clicks. `scroll-padding-top` is set globally, and smooth scrolling is disabled under
+`prefers-reduced-motion` so scrolling settles predictably.
+
+## Tabs are real tabs
+
+The dashboard tab bar is `role="tablist"` with `role="tab"` and `aria-selected`, which makes the
+control unambiguous for screen readers and for automation alike.

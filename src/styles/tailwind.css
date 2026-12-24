@@ -25,6 +25,12 @@
 
 html {
   scroll-behavior: smooth;
+  /* Admin chrome is sticky; leave room so scrolled-to controls clear it. */
+  scroll-padding-top: 148px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
 
 * { box-sizing: border-box; }

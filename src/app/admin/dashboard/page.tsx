@@ -405,7 +405,7 @@ export default function AdminDashboardPage() {
             width={30}
             height={30}
             className="object-contain"
-            style={{ width: 'auto', height: 'auto' }}
+            style={{ width: 30, height: 30 }}
           />
           <span className="text-white font-display font-light text-base hidden sm:block">Mukono Hostel Grid</span>
         </Link>
@@ -439,10 +439,13 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Tab nav */}
-        <div className="sticky top-[68px] z-30 flex gap-1 bg-white rounded-2xl p-1.5 shadow-navy-sm border border-navy/8 mb-8 overflow-x-auto">
+        <div role="tablist" aria-label="Dashboard sections" className="sticky top-[64px] z-40 flex gap-1 bg-white rounded-2xl p-1.5 shadow-navy-sm border border-navy/8 mb-8 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
               className={`flex items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all relative flex-shrink-0 ${
                 activeTab === tab.key

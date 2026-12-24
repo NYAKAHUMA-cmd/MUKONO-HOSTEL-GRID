@@ -15,7 +15,7 @@ export default function Footer() {
                 width={36}
                 height={36}
                 className="object-contain"
-                style={{ width: 'auto', height: 'auto' }}
+                style={{ width: 36, height: 36 }}
               />
               <div>
                 <div className="font-display font-light text-navy text-base leading-tight">Mukono Hostel Grid</div>
