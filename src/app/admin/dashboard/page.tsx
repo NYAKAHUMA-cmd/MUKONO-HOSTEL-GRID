@@ -100,13 +100,19 @@ export default function AdminDashboardPage() {
         }
 
         setHostel(currentHostel);
-        // Prefer server-side photos array (Supabase) or fall back to in-repo photoGallery
-        const serverPhotos = (currentHostel as any).photos ?? currentHostel.photoGallery ?? [];
-        setPhotos(mapHostelGalleryToPhotos(
-          Array.isArray(serverPhotos)
-            ? serverPhotos.map((src: string, idx: number) => ({ id: `${currentHostel.id}-p${idx + 1}`, src, alt: '' }))
-            : []
-        ));
+        // Prefer a server-side photos array (Supabase) and fall back to the in-repo gallery.
+        // Rows are normalised to photoGallery objects, so accept either a bare string or an object.
+        const serverPhotos: unknown[] = (currentHostel as { photos?: unknown[] }).photos ?? currentHostel.photoGallery ?? [];
+        const gallery = serverPhotos
+          .map((item, idx) => {
+            const src = typeof item === 'string' ? item : (item as { src?: string })?.src;
+            if (!src) return null;
+            const alt = typeof item === 'string' ? '' : ((item as { alt?: string })?.alt ?? '');
+            return { id: `${currentHostel.id}-p${idx + 1}`, src, alt };
+          })
+          .filter((item): item is { id: string; src: string; alt: string } => item !== null);
+
+        setPhotos(mapHostelGalleryToPhotos(gallery));
 
         await loadInterests(currentHostel.id);
       } catch (error) {
@@ -433,7 +439,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Tab nav */}
-        <div className="flex gap-1 bg-white rounded-2xl p-1.5 shadow-navy-sm border border-navy/8 mb-8 overflow-x-auto">
+        <div className="sticky top-[68px] z-30 flex gap-1 bg-white rounded-2xl p-1.5 shadow-navy-sm border border-navy/8 mb-8 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.key}
