@@ -74,3 +74,11 @@ that fallback; writes did not, so POST/PATCH returned 500 on a fresh clone. Writ
 the same path locally (`updateLocalHostel`, `removeLocalHostelData`), including a default image
 when none is supplied. The cost is that local mutations live in memory and vanish on restart —
 acceptable for a demo, and stated in the README.
+
+## Firebase Admin imported lazily
+
+`firebase-admin` pulls in `jose`, which ships as ESM; the serverless runtime cannot `require` it
+and every route that imported the SDK at module scope returned 500 in production while working
+locally. The env check now lives in `firebaseConfig.ts` with no SDK import, and the SDK is
+`await import`ed only when credentials are actually present. A deployment with no Firebase
+configured never loads it.

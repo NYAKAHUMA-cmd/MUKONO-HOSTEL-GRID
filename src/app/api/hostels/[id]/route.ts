@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { hostelData, normalizeHostelRecord, mapHostelInputToSupabaseRecord, updateLocalHostel, removeLocalHostelData, type HostelData } from '../../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
-import { isFirebaseAdminConfigured } from '../../../../lib/firebaseAdmin';
+import { isFirebaseAdminConfigured } from '../../../../lib/firebaseConfig';
 import { deleteInterestRequestsByHostelId } from '../../../../lib/interestData';
 import { deleteReportsByHostelId } from '../../../../lib/reportData';
 import { requireAdmin, requireSuperAdmin } from '../../../../lib/requireAdmin';

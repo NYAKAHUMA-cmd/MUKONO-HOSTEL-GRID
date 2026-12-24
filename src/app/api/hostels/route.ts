@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { addHostel, hostelData, mapHostelInputToSupabaseRecord, sortHostelsByBoost, type HostelData } from '../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
-import { isFirebaseAdminConfigured, getFirebaseAdminAuth } from '../../../lib/firebaseAdmin';
+import { isFirebaseAdminConfigured } from '../../../lib/firebaseConfig';
 import { requireSuperAdmin } from '../../../lib/requireAdmin';
 
 const defaultSafety: HostelData['safety'] = {
@@ -86,6 +86,7 @@ export async function POST(request: Request) {
     let adminUid: string | undefined;
     try {
       if (body?.adminEmail && body?.adminPassword && isFirebaseAdminConfigured()) {
+        const { getFirebaseAdminAuth } = await import('../../../lib/firebaseAdmin');
         const auth = getFirebaseAdminAuth();
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
