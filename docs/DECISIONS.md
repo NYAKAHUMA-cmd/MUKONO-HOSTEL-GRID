@@ -82,3 +82,22 @@ and every route that imported the SDK at module scope returned 500 in production
 locally. The env check now lives in `firebaseConfig.ts` with no SDK import, and the SDK is
 `await import`ed only when credentials are actually present. A deployment with no Firebase
 configured never loads it.
+
+## Config files must be named `next.config.*`
+
+The project shipped its Next config as `next-config.mjs`, which Next does not auto-load. Nothing
+in it had ever applied: no image hosts, no image optimiser setting, no build flags. Renamed to
+`next.config.mjs`. The lesson is the one this file keeps repeating — a setting that "exists" in
+the repo is not a setting that runs.
+
+## No hard-coded `outputFileTracingRoot`
+
+It pointed at a Windows desktop path (`C:\Users\...`), which is fine locally and breaks Vercel's
+post-build packaging with `Cannot find module 'next/dist/compiled/next-server/server.runtime.prod.js'`
+even though the build itself succeeds. Removed, so tracing roots at the project.
+
+## Remote images bypass the optimiser
+
+`images.unoptimized` is on. Every listing image is already a sized CDN URL, and the serverless
+optimiser cannot fetch `images.unsplash.com` — it answers `INVALID_IMAGE_OPTIMIZE_REQUEST` and
+the image silently fails. `AppImage` already uses a plain `<img>` for external sources.

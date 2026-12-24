@@ -8,7 +8,6 @@ const __dirname = dirname(__filename);
 const nextConfig = {
   productionBrowserSourceMaps: true,
   distDir: process.env.DIST_DIR || '.next',
-  outputFileTracingRoot: "C:\\Users\\NYAKAHUMA CYRUS\\Desktop\\New folder (2)\\MUKONO HOSTEL GRID",
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -17,6 +16,9 @@ const nextConfig = {
   },
   images: {
     remotePatterns: imageHosts,
+    // All listing imagery is already CDN-hosted and pre-sized; the serverless optimiser
+    // cannot reliably fetch images.unsplash.com and returns INVALID_IMAGE_OPTIMIZE_REQUEST.
+    unoptimized: true,
   },
   webpack(
     config,
