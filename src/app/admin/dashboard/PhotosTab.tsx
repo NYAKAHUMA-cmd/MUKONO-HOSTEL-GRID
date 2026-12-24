@@ -2,6 +2,8 @@ import Image from 'next/image';
 import Icon from '../../../components/ui/AppIcon';
 import type { Photo } from './types';
 
+const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&q=80';
+
 interface PhotosTabProps {
   photos: Photo[];
   selectedFile: File | null;
@@ -94,9 +96,10 @@ export default function PhotosTab({
                   <div key={photo.id} className="group overflow-hidden rounded-3xl border border-navy/10 bg-cream">
                     <div className="relative aspect-[4/3]">
                       <Image
-                        src={photo.url}
+                        src={photo.url || FALLBACK_IMAGE}
                         alt={photo.alt}
                         fill
+                        unoptimized
                         sizes="(max-width: 768px) 100vw, 33vw"
                         className="object-cover"
                       />
