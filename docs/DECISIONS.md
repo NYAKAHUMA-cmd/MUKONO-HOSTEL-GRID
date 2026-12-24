@@ -66,3 +66,11 @@ query string alone would let one admin read another's enquiries by editing the U
 `localStorage` still caches the current role so the UI can render immediately, but `AdminGuard`
 re-checks the server session on mount and redirects when it is gone. Client state is a cache, not
 an authority.
+
+## Seed data as a read *and* write fallback
+
+With no Supabase credentials the app serves a seed array so the UI is explorable. Reads had
+that fallback; writes did not, so POST/PATCH returned 500 on a fresh clone. Writes now mirror
+the same path locally (`updateLocalHostel`, `removeLocalHostelData`), including a default image
+when none is supplied. The cost is that local mutations live in memory and vanish on restart —
+acceptable for a demo, and stated in the README.
