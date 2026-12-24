@@ -8,6 +8,16 @@ hostel owners get a role-gated portal to manage their own listing.
 
 Built with Next.js 15 (App Router), TypeScript, Tailwind CSS and Supabase (PostgreSQL).
 
+## Screenshots
+
+| Public listing page | Listing detail and interest form |
+|---|---|
+| ![Home](docs/screenshots/home.png) | ![Listing](docs/screenshots/listing.png) |
+
+| Admin sign-in | Hostel admin dashboard | Super admin |
+|---|---|---|
+| ![Login](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/dashboard.png) | ![Super admin](docs/screenshots/super-admin.png) |
+
 ## Screens
 
 | Route | Purpose |
@@ -158,10 +168,7 @@ Honest edge of the current state — each is a deliberate scope line, not an ove
 - **Users are a hard-coded list.** `adminUsers.ts` stands in for a `users` table, so accounts
   cannot be added without a redeploy and there is no password reset. The bcrypt comparison
   itself is real.
-- **The `edit` and `subscription` admin tabs render nothing.** Both tab buttons and the
-  matching `activeTab` values exist and are wired, but only `overview`, `interests` and
-  `photos` have a render block — so those two tabs fall through to an empty panel.
-- **Generated admin passwords are weak.** `generatePassword()` is `mhg` plus four digits from
+- **Generated credentials are weak.** `generatePassword()` is `mhg` plus four digits from
   `Math.random()`, i.e. 9,000 possibilities and not cryptographically secure.
 - **Interest requests and reports** are held in in-memory module state when Supabase is not
   configured, so they do not survive a restart.
