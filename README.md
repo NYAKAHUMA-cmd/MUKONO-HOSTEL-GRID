@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/NYAKAHUMA-cmd/MUKONO-HOSTEL-GRID/actions/workflows/ci.yml/badge.svg)](https://github.com/NYAKAHUMA-cmd/MUKONO-HOSTEL-GRID/actions/workflows/ci.yml)
 
+**Live demo: <https://mg-pied.vercel.app>** — admin accounts `super` / `super123` and
+`hostel` / `hostel123` (also shown on the login screen). Data and photos are stored on Vercel Blob,
+so anything you create persists.
+
 A hostel-listing application for students in Mukono, Uganda. Students browse verified
 listings, compare rent, distance and safety features, and register interest in a room;
 hostel owners get a role-gated portal to manage their own listing.
