@@ -3,6 +3,10 @@ import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { addInterestRequest, getInterestRequests, type InterestRequest, type PreferredRoomType, type InterestStatus } from '../../../lib/interestData';
 import { requireAdmin } from '../../../lib/requireAdmin';
 import { scopeFor } from '../../../lib/adminPolicy';
+import { createStoredInterest, listStoredInterests } from '../../../lib/recordStore';
+
+// Reads reflect blob storage, which changes at runtime.
+export const dynamic = 'force-dynamic';
 
 const validStatuses: InterestStatus[] = ['new', 'acknowledged', 'contacted', 'closed'];
 const validRoomTypes: PreferredRoomType[] = ['any', 'self-contained', 'shared'];
@@ -23,7 +27,7 @@ export async function GET(request: Request) {
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return NextResponse.json(getInterestRequests({ hostel_id: hostelId, status }));
+    return NextResponse.json(await listStoredInterests({ hostel_id: hostelId, status }));
   }
 
   const query = supabase.from('interest_requests').select('*').order('created_at', { ascending: false });
@@ -71,7 +75,7 @@ export async function POST(request: Request) {
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    const interest = addInterestRequest(requestPayload);
+    const interest = await createStoredInterest(requestPayload);
     return NextResponse.json(interest, { status: 201 });
   }
 

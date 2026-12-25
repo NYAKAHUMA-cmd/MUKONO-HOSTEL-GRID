@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '../../../../lib/requireAdmin';
+import { setStoredInterestStatus } from '../../../../lib/recordStore';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
-import { updateInterestRequestStatus, type InterestStatus, type InterestRequest } from '../../../../lib/interestData';
+import { type InterestStatus } from '../../../../lib/interestData';
 
 const validStatuses: InterestStatus[] = ['new', 'acknowledged', 'contacted', 'closed'];
 
@@ -18,7 +19,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    const updated = updateInterestRequestStatus(id, status);
+    const updated = await setStoredInterestStatus(id, status);
     if (!updated) {
       return NextResponse.json({ error: 'Interest request not found' }, { status: 404 });
     }

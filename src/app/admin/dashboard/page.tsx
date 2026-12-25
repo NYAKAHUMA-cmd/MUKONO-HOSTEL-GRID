@@ -22,7 +22,7 @@ import PhotosTab from './PhotosTab';
 import EditTab from './EditTab';
 import SubscriptionTab from './SubscriptionTab';
 import { addMonths, formatDate, formatTime, validateImageFile } from '../../../lib/dashboardFormat';
-import { uploadFileToCloudinary } from '../../../lib/cloudinary';
+import { uploadImage } from '../../../lib/upload';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -339,7 +339,7 @@ export default function AdminDashboardPage() {
     const previousPhotos = photos;
 
     try {
-      const url = await uploadFileToCloudinary(selectedFile);
+      const url = await uploadImage(selectedFile);
       const nextPhotos = [
         ...photos,
         {

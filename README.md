@@ -42,12 +42,15 @@ src/
     supabaseAdmin.ts    server-only Supabase client
     hostelData.ts       types, record normalisation, ranking
     adminAuth.ts        client session cache helpers
+    dataStore.ts        Blob-backed JSON documents
+    hostelStore.ts      hostel reads and writes over that store
+    recordStore.ts      interest and report reads and writes
     sessionToken.ts     HMAC signing and verification of session tokens
     adminPolicy.ts      pure authorisation rules
     adminUsers.ts       demo accounts with bcrypt digests
     requireAdmin.ts     route guards (requireAdmin, requireSuperAdmin)
     dashboardFormat.ts  date and image-file helpers used by the admin UI
-    cloudinary.ts       unsigned Cloudinary upload
+    upload.ts           posts a photo to /api/uploads
   components/ui/        shared presentation components
 ```
 
@@ -86,10 +89,6 @@ The site serves on <http://localhost:4028>.
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are required for live data. The service-role
 key is server-side only and must never be exposed to the browser.
-
-`NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` and `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` are optional.
-When absent, photo upload reports a configuration error and listing images can still be set as
-URLs directly.
 
 The `FIREBASE_*` variables are optional. When present, creating a listing that carries an
 `adminEmail` also provisions a Firebase Auth user for that hostel owner. When absent,
@@ -151,6 +150,8 @@ byte, expired tokens, a wrong secret, and failing closed with no secret set.
 | `POST` | `/api/interests` | - | Register interest |
 | `PATCH` | `/api/interests/[id]` | A | Advance a request through its status |
 | `POST` | `/api/reports` | - | Submit a listing report |
+| `GET` | `/api/reports` | - | List reports |
+| `POST` | `/api/uploads` | A | Upload a photo, returns its URL |
 
 ## Testing
 
@@ -172,10 +173,26 @@ Honest edge of the current state — each is a deliberate scope line, not an ove
   `Math.random()`, i.e. 9,000 possibilities and not cryptographically secure.
 - **Interest requests and reports** are held in in-memory module state when Supabase is not
   configured, so they do not survive a restart.
-- **Photo upload uses an unsigned Cloudinary preset.** Convenient, but anyone holding the
-  preset can upload into the account.
+- **Documents are append-only.** Each write adds a new timestamped blob and reads resolve the
+  newest, which avoids the stale read an overwrite gives on the CDN. Old versions are not deleted,
+  so storage grows with edit count — trivial here, but it needs a prune eventually.
+- **Data is a single JSON document per collection on Vercel Blob.** Writes replace the whole
+  document, so two admins saving at the same instant can lose one change (last write wins).
+  Fine at this size; a table would fix it, and Supabase remains a supported path.
+- **Uploads are capped at 5MB and JPG/PNG/WebP only**, enforced in the route as well as the UI.
 - Subscription and pipeline transitions are set manually by the super admin; there is no
   scheduler or billing integration.
+
+## Storage
+
+Photos upload to Vercel Blob through `POST /api/uploads` (admin only, 5MB cap, JPG/PNG/WebP).
+Listing, interest and report data live as JSON documents in the same store, so a deploy does not
+wipe it. With no Blob store configured — a bare local clone — the app falls back to the in-repo
+seed data and reports/uploads surface a configuration error.
+
+Storage is provisioned by connecting a Blob store to the project in Vercel, which sets
+`BLOB_STORE_ID`. There is no account to hold or key to leak: access uses the deployment's OIDC
+identity.
 
 ## Further reading
 

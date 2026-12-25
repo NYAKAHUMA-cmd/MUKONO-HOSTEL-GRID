@@ -3,6 +3,10 @@ import { addHostel, hostelData, mapHostelInputToSupabaseRecord, sortHostelsByBoo
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured } from '../../../lib/firebaseConfig';
 import { requireSuperAdmin } from '../../../lib/requireAdmin';
+import { createStoredHostel, listStoredHostels } from '../../../lib/hostelStore';
+
+// Reads reflect blob storage, which changes at runtime.
+export const dynamic = 'force-dynamic';
 
 const defaultSafety: HostelData['safety'] = {
   fence: false,
@@ -28,11 +32,7 @@ function normalizeSafety<T extends Partial<HostelData>>(hostel: T): T & { safety
 async function listHostels(includeLapsed = false) {
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return sortHostelsByBoost(
-      hostelData
-        .filter((hostel) => includeLapsed || hostel.subscription_status !== 'lapsed')
-        .map((hostel) => normalizeSafety(hostel))
-    );
+    return sortHostelsByBoost((await listStoredHostels(includeLapsed)).map((hostel) => normalizeSafety(hostel)));
   }
 
   const { data, error } = await supabase
@@ -118,6 +118,6 @@ export async function POST(request: Request) {
     return NextResponse.json(data, { status: 201 });
   }
 
-  const hostel = addHostel(hostelInput as Omit<HostelData, 'id' | 'priceLabel' | 'priceRange' | 'roomType' | 'statusLabel' | 'mainImage' | 'photoGallery'>);
+  const hostel = await createStoredHostel(hostelInput as Record<string, unknown>);
   return NextResponse.json(hostel, { status: 201 });
 }

@@ -137,3 +137,26 @@ until reload. It now posts, surfaces the server error, and disables the button w
 Six footer links were `href="#"`. They now target `/info`, a real page covering safety features,
 pricing, listing a hostel, contact, privacy and terms — with anchors so each link lands on its
 section.
+
+## Storage on Vercel Blob, not a bucket of our own
+
+Photos and data both live in Vercel Blob. Uploads go through `POST /api/uploads`, which validates
+type and size and is admin-only. Data is one JSON document per collection.
+
+Blob over Cloudinary because it is first-party: connecting a store sets `BLOB_STORE_ID` and the
+deployment authenticates with its own OIDC identity, so there is no third-party account or
+unsigned upload preset that anyone holding it could abuse. The cost is that whole-document writes
+mean last-write-wins; a table would remove it, and the Supabase path already exists for that.
+
+Global Config would have been a natural fit for the documents but `vercel storage connect` fails on
+it ("Generating edge-config environment variables is not supported"), so Blob carries both jobs.
+
+## Versioned documents instead of overwriting
+
+The first cut overwrote one pathname per collection. Writing succeeded and the next read returned
+the previous body for around five seconds: an overwritten URL is CDN-cached, and cache-busting
+parameters only halved it. Reads were correct eventually but a reload after saving looked broken.
+
+Writes now go to `state/hostels-<timestamp>.json` and a read lists the prefix and takes the newest,
+so fresh content never sits behind a cached URL. Measured read-after-write went from ~5s to under
+1s. The trade-off is unbounded versions; a prune is the obvious follow-up.

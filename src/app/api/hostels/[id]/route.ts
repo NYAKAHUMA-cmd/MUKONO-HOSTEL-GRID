@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
-import { hostelData, normalizeHostelRecord, mapHostelInputToSupabaseRecord, updateLocalHostel, removeLocalHostelData, type HostelData } from '../../../../lib/hostelData';
+import { normalizeHostelRecord, mapHostelInputToSupabaseRecord, type HostelData } from '../../../../lib/hostelData';
+import { deleteStoredHostel, listStoredHostels, updateStoredHostel } from '../../../../lib/hostelStore';
+import { deleteStoredInterestsForHostel } from '../../../../lib/recordStore';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured } from '../../../../lib/firebaseConfig';
 import { deleteInterestRequestsByHostelId } from '../../../../lib/interestData';
 import { deleteReportsByHostelId } from '../../../../lib/reportData';
 import { requireAdmin, requireSuperAdmin } from '../../../../lib/requireAdmin';
+
+// Reads reflect blob storage, which changes at runtime.
+export const dynamic = 'force-dynamic';
 
 const defaultSafety: HostelData['safety'] = {
   fence: false,
@@ -74,7 +79,8 @@ function normalizeSafety<T extends Partial<HostelData>>(hostel: T): T & { safety
 async function getHostel(id: string) {
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    return hostelData.find((hostel) => hostel.id === id) ?? null;
+    const stored = await listStoredHostels(true);
+    return stored.find((hostel) => hostel.id === id) ?? null;
   }
 
   const { data, error } = await supabase.from('hostels').select('*').eq('id', id).maybeSingle();
@@ -104,7 +110,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const supabase = getSupabaseAdmin();
   if (!supabase) {
-    const updated = updateLocalHostel(id, body ?? {});
+    const updated = await updateStoredHostel(id, body ?? {});
     if (!updated) {
       return NextResponse.json({ error: 'Hostel not found' }, { status: 404 });
     }
@@ -173,11 +179,12 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const supabase = getSupabaseAdmin();
 
   if (!supabase) {
-    const removed = removeLocalHostelData(id);
+    const removed = await deleteStoredHostel(id);
     if (!removed) {
       return NextResponse.json({ error: 'Hostel not found' }, { status: 404 });
     }
 
+    await deleteStoredInterestsForHostel(id);
     deleteInterestRequestsByHostelId(id);
     deleteReportsByHostelId(id);
 
