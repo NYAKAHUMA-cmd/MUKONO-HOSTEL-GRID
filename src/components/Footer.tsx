@@ -34,7 +34,7 @@ export default function Footer() {
                 {[
                   { label: 'Browse Hostels', href: '/home' },
                   { label: 'How it works', href: '#how-it-works' },
-                  { label: 'Safety features', href: '#' },
+                  { label: 'Safety features', href: '/info#safety' },
                 ].map((link) => (
                   <Link key={link.label} href={link.href} className="text-graphite hover:text-navy text-sm font-medium transition-colors duration-200">
                     {link.label}
@@ -47,8 +47,8 @@ export default function Footer() {
               <nav className="flex flex-col gap-2.5">
                 {[
                   { label: 'Admin Login', href: '/admin/login' },
-                  { label: 'List your hostel', href: '#' },
-                  { label: 'Pricing', href: '#' },
+                  { label: 'List your hostel', href: '/info#owners' },
+                  { label: 'Pricing', href: '/info#pricing' },
                 ].map((link) => (
                   <Link key={link.label} href={link.href} className="text-graphite hover:text-navy text-sm font-medium transition-colors duration-200">
                     {link.label}
@@ -76,9 +76,9 @@ export default function Footer() {
         <div className="mt-10 pt-6 border-t border-navy/8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <span className="text-graphite-faint text-xs">© {new Date().getFullYear()} Mukono Hostel Grid. Serving UCU students, Mukono district.</span>
           <div className="flex items-center gap-4">
-            <Link href="#" className="text-graphite-faint hover:text-graphite text-xs transition-colors">Privacy</Link>
-            <Link href="#" className="text-graphite-faint hover:text-graphite text-xs transition-colors">Terms</Link>
-            <Link href="#" className="text-graphite-faint hover:text-graphite text-xs transition-colors">Contact</Link>
+            <Link href="/info#privacy" className="text-graphite-faint hover:text-graphite text-xs transition-colors">Privacy</Link>
+            <Link href="/info#terms" className="text-graphite-faint hover:text-graphite text-xs transition-colors">Terms</Link>
+            <Link href="/info#contact" className="text-graphite-faint hover:text-graphite text-xs transition-colors">Contact</Link>
           </div>
         </div>
       </div>

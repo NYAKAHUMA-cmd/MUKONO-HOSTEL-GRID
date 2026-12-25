@@ -119,3 +119,21 @@ clicks. `scroll-padding-top` is set globally, and smooth scrolling is disabled u
 
 The dashboard tab bar is `role="tablist"` with `role="tab"` and `aria-selected`, which makes the
 control unambiguous for screen readers and for automation alike.
+
+## The hero search actually filters
+
+The search bar wrote `priceMax`, `selfContained` and `distanceMax` into the URL but nothing read
+them, so "Search" only scrolled. The listings section now reads all three, shows a match count
+with a clear-filters control, and has an explicit empty state. `Self-Contained` and the other
+chips filter as links; the numeric ones had to be applied in code.
+
+## Reports go through the API
+
+`HostelReportForm` called a local `addReport` and never touched `/api/reports`, so a report lived
+until reload. It now posts, surfaces the server error, and disables the button while in flight.
+
+## Dead footer links point at /info
+
+Six footer links were `href="#"`. They now target `/info`, a real page covering safety features,
+pricing, listing a hostel, contact, privacy and terms — with anchors so each link lands on its
+section.

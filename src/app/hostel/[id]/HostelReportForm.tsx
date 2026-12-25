@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import Icon from '../../../components/ui/AppIcon';
-import { addReport } from '../../../lib/reportData';
 
 interface HostelReportFormProps {
   hostelId: string;
@@ -18,25 +17,38 @@ export default function HostelReportForm({ hostelId, hostelName }: HostelReportF
   const [details, setDetails] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!reason) {
       setError('Please select a reason.');
       return;
     }
 
-    addReport({
-      hostelId,
-      hostelName,
-      reason,
-      details: details.trim() || undefined,
-    });
-
-    setSubmitted(true);
-    setIsOpen(false);
-    setDetails('');
+    setSubmitting(true);
     setError('');
+
+    try {
+      const response = await fetch('/api/reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hostelId, hostelName, reason, details: details.trim() || undefined }),
+      });
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || 'Could not submit the report.');
+      }
+
+      setSubmitted(true);
+      setIsOpen(false);
+      setDetails('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not submit the report.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -92,9 +104,10 @@ export default function HostelReportForm({ hostelId, hostelName }: HostelReportF
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              className="rounded-3xl bg-navy px-5 py-3 text-sm font-bold uppercase tracking-[0.24em] text-white transition hover:bg-navy-mid"
+              disabled={submitting}
+              className="rounded-3xl bg-navy px-5 py-3 text-sm font-bold uppercase tracking-[0.24em] text-white transition hover:bg-navy-mid disabled:bg-navy/40"
             >
-              Submit report
+              {submitting ? 'Submitting…' : 'Submit report'}
             </button>
             <button
               type="button"

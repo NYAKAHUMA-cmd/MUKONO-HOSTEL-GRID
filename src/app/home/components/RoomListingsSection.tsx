@@ -56,6 +56,9 @@ const HostelListingsSection: React.FC = () => {
   const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [priceMax, setPriceMax] = useState<number | null>(null);
+  const [selfContainedOnly, setSelfContainedOnly] = useState(false);
+  const [distanceMax, setDistanceMax] = useState<number | null>(null);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -74,6 +77,14 @@ const HostelListingsSection: React.FC = () => {
     } else {
       setActiveFilter('All');
     }
+
+    const price = Number(searchParams.get('priceMax'));
+    setPriceMax(Number.isFinite(price) && price > 0 ? price : null);
+
+    const distance = Number(searchParams.get('distanceMax'));
+    setDistanceMax(Number.isFinite(distance) && distance > 0 ? distance : null);
+
+    setSelfContainedOnly(searchParams.get('selfContained') === 'true');
   }, [searchParams]);
 
   useEffect(() => {
@@ -114,6 +125,10 @@ const HostelListingsSection: React.FC = () => {
   const visibleHostels = normalizedHostels.filter((h: HostelData) => h.subscription_status !== 'lapsed');
 
   const filtered = visibleHostels.filter((h: HostelData) => {
+    if (priceMax !== null && h.price_min > priceMax) return false;
+    if (distanceMax !== null && h.distance_from_campus_minutes > distanceMax) return false;
+    if (selfContainedOnly && !h.self_contained) return false;
+
     if (activeFilter === 'All') return true;
     if (activeFilter === 'Self-Contained') return h.self_contained;
     if (activeFilter === 'Shared') return !h.self_contained;
@@ -161,10 +176,30 @@ const HostelListingsSection: React.FC = () => {
           </div>
         </div>
 
+        {(priceMax !== null || distanceMax !== null || selfContainedOnly) && !loading ? (
+          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-navy/10 bg-white px-4 py-3 text-sm text-graphite">
+            <span>
+              <strong className="text-navy">{sortedHostels.length}</strong>
+              {sortedHostels.length === 1 ? ' hostel matches' : ' hostels match'}
+              {priceMax !== null ? `, up to UGX ${priceMax.toLocaleString('en-UG')}` : ''}
+              {distanceMax !== null ? `, within ${distanceMax} min` : ''}
+              {selfContainedOnly ? ', self-contained only' : ''}
+            </span>
+            <Link href="/home#listings" className="ml-auto rounded-full border border-navy/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-navy hover:bg-cream">
+              Clear filters
+            </Link>
+          </div>
+        ) : null}
+
         {loading ? (
           <div className="py-16 text-center text-graphite">Loading hostels...</div>
         ) : error ? (
           <div className="py-16 text-center text-red-600">{error}</div>
+        ) : sortedHostels.length === 0 ? (
+          <div className="py-16 text-center">
+            <p className="text-navy font-semibold">No hostels match those filters.</p>
+            <Link href="/home#listings" className="mt-3 inline-block text-sm font-bold text-ochre">Clear filters</Link>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 stagger-children">
             {sortedHostels.map((hostel, i) => {

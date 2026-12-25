@@ -264,7 +264,7 @@ export default function AdminLoginPage() {
 
         <div className="mt-8 flex flex-col gap-3 rounded-3xl border border-navy/10 bg-white/90 p-5 text-xs text-graphite">
           <p>Admin accounts are issued by the platform team.</p>
-          <Link href="#" className="text-navy font-semibold">
+          <Link href="/info#contact" className="text-navy font-semibold">
             Contact us
           </Link>
         </div>
