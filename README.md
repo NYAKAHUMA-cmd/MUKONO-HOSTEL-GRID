@@ -1,124 +1,137 @@
 # Mukono Hostel Grid
 
-A local Next.js 15 application built with TypeScript, Tailwind CSS, and a small admin portal for hostel listing management.
+A hostel-listing application for students in Mukono, Uganda. Students browse verified
+listings, compare rent, distance and safety features, and register interest in a room;
+hostel owners get a role-gated portal to manage their own listing.
 
-## 🚀 What works today
+Built with Next.js 15 (App Router), TypeScript, Tailwind CSS and Supabase (PostgreSQL).
 
-- **Home page** at `/home`
-  - Sticky header with desktop and mobile navigation
-  - `Find a Room` anchor scrolls to the listings section
-  - Room listings section renders inside React `Suspense`
-  - Responsive hero and how-it-works sections
-- **Admin login page** at `/admin/login`
-  - Two role buttons: `Hostel Admin` and `Super Admin`
-  - Clicking a role updates the selected state and demo credentials panel
-  - Validates username and password before allowing sign in
-  - Uses `localStorage` for simple authenticated state
-- **Dashboard page** at `/admin/dashboard`
-  - Requires admin sign-in to access
-  - Shows a dashboard layout with tabs and quick actions
-  - Includes `Overview`, `Edit Listing`, `Photos`, `Interest Requests`, and `Subscription`
-  - `Sign out` button returns the user to `/admin/login`
+## Screens
 
-> Note: both admin roles currently navigate to the same dashboard experience.
+| Route | Purpose |
+|---|---|
+| `/home` | Public landing page. Search and filters, room listings rendered inside `Suspense` |
+| `/hostel/[id]` | Listing detail: photos, price, distance, safety features, interest form |
+| `/admin/login` | Role selection (hostel admin vs super admin) |
+| `/admin/dashboard` | Single-hostel management: edit listing, photos, interest requests, subscription |
+| `/admin/super` | Super-admin view across all hostels: create, edit, boost, delete, pipeline |
+| `/admin/reports` | Student-submitted listing reports |
 
-## 🎯 Current admin login behavior
+## Architecture
 
-### Super Admin
-- Select `Super Admin`
-- Use the demo credentials:
-  - Username: `superadmin`
-  - Password: `admin123`
-- On successful login, the app redirects to `/admin/dashboard`
-
-### Hostel Admin
-- Select `Hostel Admin`
-- Any username and password will sign in
-- On successful login, the app redirects to `/admin/dashboard`
-
-## 🧪 Local development
-
-1. Install dependencies:
-```bash
-npm install
+```
+src/
+  app/
+    api/            route handlers (hostels, interests, reports)
+    home/           public landing page + listing components
+    hostel/[id]/    listing detail and interest form
+    admin/          login, dashboard, super, reports
+  lib/
+    supabaseAdmin.ts    server-only Supabase client
+    hostelData.ts       types, record normalisation, ranking
+    adminAuth.ts        admin session helpers
+    dashboardFormat.ts  date and image-file helpers used by the admin UI
+    cloudinary.ts       unsigned Cloudinary upload
+  components/ui/        shared presentation components
 ```
 
-2. Start the development server:
+Server data flows through `src/app/api/*`. The route handlers read and write Supabase
+through `supabaseAdmin.ts`, and normalise every row through `normalizeHostelRecord` so the
+client always receives a fully-populated `HostelData` object rather than a partial row.
+
+`hostelData.ts` also carries a small static seed array. `getAllHostels()` serves it as a
+fallback when Supabase is not configured, so the UI renders without a database.
+
+### Listing ranking
+
+`sortHostelsByBoost` defines display order explicitly so it is testable rather than buried in
+a component: boosted listings first, then by subscription state (`active` → `trial` →
+`lapsed`), then nearest to campus, then name.
+
+### Listing lifecycle
+
+`pipeline_status` tracks an owner from `prospective` through `visited`, `photos_pending` and
+`owner_contacted` to `ready_for_listing`, so onboarding progress is queryable rather than
+tracked in someone's head.
+
+## Getting started
+
+Requires Node.js 20+.
+
 ```bash
+npm install
+cp .env.example .env.local     # then fill in the Supabase values
 npm run dev
 ```
 
-3. Open the app at:
+The site serves on <http://localhost:4028>.
+
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are required for live data. The service-role
+key is server-side only and must never be exposed to the browser.
+
+`NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` and `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` are optional.
+When absent, photo upload reports a configuration error and listing images can still be set as
+URLs directly.
+
+The `FIREBASE_*` variables are optional. When present, creating a listing that carries an
+`adminEmail` also provisions a Firebase Auth user for that hostel owner. When absent,
+`isFirebaseAdminConfigured()` returns false and the step is skipped rather than failing the
+request.
+
+Other scripts:
+
 ```bash
-http://localhost:4028/home
+npm run build        # production build
+npm run type-check   # tsc --noEmit
+npm run lint         # eslint
+npm test             # unit tests (vitest)
 ```
 
-## � Firebase credentials
+## API
 
-Create a local environment file from the example and add your Firebase service credentials:
+| Method | Route | Purpose |
+|---|---|---|
+| `GET` | `/api/hostels` | Public listings |
+| `POST` | `/api/hostels` | Create a listing |
+| `GET` | `/api/hostels/all` | All listings, including unlisted pipeline states |
+| `GET` | `/api/hostels/[id]` | Single listing |
+| `PATCH` | `/api/hostels/[id]` | Update a listing |
+| `DELETE` | `/api/hostels/[id]` | Delete a listing |
+| `POST` | `/api/hostels/[id]` | Assign a listing |
+| `GET` | `/api/interests` | Interest requests, filterable by hostel and status |
+| `POST` | `/api/interests` | Register interest |
+| `PATCH` | `/api/interests/[id]` | Advance a request through its status |
+| `POST` | `/api/reports` | Submit a listing report |
+
+## Testing
+
+Vitest covers the parts with real rules in them: record normalisation and defaults,
+input-to-database mapping, ranking order, the admin session helpers, and the credential generators.
 
 ```bash
-cp .env.example .env.local
+npm test
 ```
 
-Then fill in the Firebase values from your Firebase project and service account.
+## Known limitations
 
-- `FIREBASE_PROJECT_ID`
-- `FIREBASE_CLIENT_EMAIL`
-- `FIREBASE_PRIVATE_KEY`
-- `NEXT_PUBLIC_FIREBASE_API_KEY`
-- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
-- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
-- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
-- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
-- `NEXT_PUBLIC_FIREBASE_APP_ID`
+Honest edge of the current state — each is a deliberate scope line, not an oversight:
 
-If you prefer a service account JSON file, set `GOOGLE_APPLICATION_CREDENTIALS=./service-account.json` in `.env.local`.
+- **Admin auth is client-side only.** `adminAuth.ts` stores `{ role, hostelId }` in
+  `localStorage` and the admin pages gate on it, but the API routes do not yet verify a
+  token. Anyone can `curl` a `PATCH`. Fixing this means signed cookies or a JWT verified in
+  the route handlers.
+- **The `edit` and `subscription` admin tabs render nothing.** Both tab buttons and the
+  matching `activeTab` values exist and are wired, but only `overview`, `interests` and
+  `photos` have a render block — so those two tabs fall through to an empty panel.
+- **Generated admin passwords are weak.** `generatePassword()` is `mhg` plus four digits from
+  `Math.random()`, i.e. 9,000 possibilities and not cryptographically secure.
+- **Interest requests and reports** are held in in-memory module state when Supabase is not
+  configured, so they do not survive a restart.
+- **Photo upload uses an unsigned Cloudinary preset.** Convenient, but anyone holding the
+  preset can upload into the account.
+- Subscription and pipeline transitions are set manually by the super admin; there is no
+  scheduler or billing integration.
 
-Once configured, the admin API routes will persist hostel data to Firestore instead of using the local fallback.
+## Licence
 
-## �📁 Project structure
-
-```
-public/                  # Static images and assets
-src/app/                 # App router pages and page-specific components
-src/app/home/            # Home page and home-specific UI sections
-src/app/admin/login/     # Admin login page
-src/app/admin/dashboard/ # Admin dashboard page
-src/components/          # Shared UI components and helpers
-src/lib/                 # Application utilities (admin auth, etc.)
-src/styles/              # Tailwind and global styles
-```
-
-## 🔧 Key implementation details
-
-- `src/app/layout.tsx` sets metadata and loads global styles
-- `src/app/home/page.tsx` renders the home page with desktop/mobile header, hero, listings, and how-it-works sections
-- `src/app/admin/login/page.tsx` manages login state, role selection, and redirection to the dashboard
-- `src/app/admin/dashboard/page.tsx` renders a protected dashboard UI with tabs, mock listing data, mock interest requests, and photo management actions
-- `src/lib/adminAuth.ts` stores admin authentication state using `localStorage`
-- `src/components/AdminGuard.tsx` protects `/admin/dashboard` from unauthenticated access
-
-## 📦 Scripts
-
-- `npm run dev` — start development server on port `4028`
-- `npm run build` — build production output
-- `npm run start` — start the Next.js server
-- `npm run serve` — same as `npm run start`
-- `npm run lint` — run ESLint checks
-- `npm run lint:fix` — auto-fix lint issues
-- `npm run format` — format source files with Prettier
-- `npm run type-check` — run TypeScript type checking
-
-## 📝 Notes
-
-- This app is built using **Next.js 15.1.11**, **React 19.0.3**, and **Tailwind CSS 3.4.6**
-- The admin dashboard uses mock data for listing details, interest requests, and photos
-- The current login flow is client-only; there is no backend authentication service wired in yet
-
-## 📚 Learn more
-
-For more on Next.js and the app router, see:
-- [Next.js Documentation](https://nextjs.org/docs)
-- [React](https://react.dev/)
-- [Tailwind CSS](https://tailwindcss.com/)
+MIT — see [LICENSE](LICENSE).
