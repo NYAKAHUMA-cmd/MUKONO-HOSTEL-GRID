@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { addHostel, hostelData, mapHostelInputToSupabaseRecord, sortHostelsByBoost, type HostelData } from '../../../lib/hostelData';
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured, getFirebaseAdminAuth } from '../../../lib/firebaseAdmin';
+import { requireSuperAdmin } from '../../../lib/requireAdmin';
 
 const defaultSafety: HostelData['safety'] = {
   fence: false,
@@ -56,6 +57,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const guard = await requireSuperAdmin();
+  if ('response' in guard) return guard.response;
+
   const body = await request.json();
 
   const hostelInput = {

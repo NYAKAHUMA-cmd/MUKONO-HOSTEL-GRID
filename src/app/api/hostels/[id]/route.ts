@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured } from '../../../../lib/firebaseAdmin';
 import { deleteInterestRequestsByHostelId } from '../../../../lib/interestData';
 import { deleteReportsByHostelId } from '../../../../lib/reportData';
+import { requireAdmin, requireSuperAdmin } from '../../../../lib/requireAdmin';
 
 const defaultSafety: HostelData['safety'] = {
   fence: false,
@@ -97,6 +98,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const guard = await requireAdmin(id);
+  if ('response' in guard) return guard.response;
   const body = await request.json();
 
   const supabase = getSupabaseAdmin();
@@ -170,6 +173,8 @@ function removeLocalHostel(id: string) {
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const guard = await requireAdmin(id);
+  if ('response' in guard) return guard.response;
   const supabase = getSupabaseAdmin();
 
   if (!supabase) {
@@ -220,6 +225,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const guard = await requireSuperAdmin();
+  if ('response' in guard) return guard.response;
   const body = await request.json();
 
   const supabase = getSupabaseAdmin();

@@ -46,4 +46,7 @@ export function signOutAdmin() {
   }
 
   window.localStorage.removeItem(ADMIN_AUTH_KEY);
+
+  // Clear the signed server cookie too; failure here is not fatal for the UI.
+  void fetch('/api/admin/session', { method: 'DELETE' }).catch(() => undefined);
 }

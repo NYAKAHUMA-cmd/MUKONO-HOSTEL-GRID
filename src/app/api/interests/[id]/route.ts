@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireAdmin } from '../../../../lib/requireAdmin';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { updateInterestRequestStatus, type InterestStatus, type InterestRequest } from '../../../../lib/interestData';
 
@@ -6,6 +7,8 @@ const validStatuses: InterestStatus[] = ['new', 'acknowledged', 'contacted', 'cl
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const guard = await requireAdmin();
+  if ('response' in guard) return guard.response;
   const body = await request.json();
   const status = typeof body?.status === 'string' ? (body.status as InterestStatus) : undefined;
 
