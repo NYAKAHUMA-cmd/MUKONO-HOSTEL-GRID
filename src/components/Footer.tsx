@@ -74,7 +74,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-10 pt-6 border-t border-navy/8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span className="text-graphite-faint text-xs">© {new Date().getFullYear()} Mukono Hostel Grid. Serving UCU students, Mukono district.</span>
+          <span className="text-graphite-faint text-xs">© {new Date().getFullYear()} Mukono Hostel Grid. Serving UCU students, Mukono district. Locations © OpenStreetMap contributors; photos CC BY-SA 4.0.</span>
           <div className="flex items-center gap-4">
             <Link href="/info#privacy" className="text-graphite-faint hover:text-graphite text-xs transition-colors">Privacy</Link>
             <Link href="/info#terms" className="text-graphite-faint hover:text-graphite text-xs transition-colors">Terms</Link>

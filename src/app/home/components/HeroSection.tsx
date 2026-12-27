@@ -37,8 +37,8 @@ const HeroSection: React.FC = () => {
       {/* Background */}
       <div className="absolute inset-0 z-0">
         <AppImage
-          src="https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=1600&q=80"
-          alt="Student hostel exterior in Mukono district near Uganda Christian University campus"
+          src="https://upload.wikimedia.org/wikipedia/commons/4/4c/Mukono_Intersection.jpg"
+          alt="Mukono town centre, the intersection students pass on the way to Uganda Christian University"
           fill
           className="object-cover object-center"
           priority

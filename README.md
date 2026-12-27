@@ -166,6 +166,18 @@ input-to-database mapping, ranking order, the admin session helpers, and the cre
 npm test
 ```
 
+## Where the data comes from
+
+The eight seeded hostels are real: names, coordinates and walking distances were extracted from
+OpenStreetMap for the area around the UCU main gate in Mukono, so each listing's map link resolves
+to where the place actually is.
+
+Prices are indicative, not scraped, and the phone numbers are placeholders. Photos are a mix of real
+Mukono and UCU scenes (Wikimedia Commons, CC BY-SA 4.0) and representative hostel interiors.
+
+Attribution: map data © OpenStreetMap contributors (ODbL); photos by Wikimedia Commons
+contributors under CC BY-SA 4.0.
+
 ## Known limitations
 
 Honest edge of the current state — each is a deliberate scope line, not an oversight:

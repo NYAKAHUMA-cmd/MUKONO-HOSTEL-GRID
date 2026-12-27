@@ -154,7 +154,7 @@ const HostelListingsSection: React.FC = () => {
               <span className="italic">UCU campus.</span>
             </h2>
             <p className="text-graphite text-sm mt-2 max-w-md">
-              Every listing below has been physically visited. Prices, photos, and safety features are real.
+              Names, locations and walking distances come from OpenStreetMap. Photos mix real Mukono and UCU scenes with representative interiors.
             </p>
           </div>
 
