@@ -26,6 +26,13 @@ interface AdminUser {
   hostelId?: string;
 }
 
+interface PlatformStatus {
+  checkedAt: string;
+  hostelData: string;
+  adminAndReportData: string;
+  scheduledTasks: string;
+}
+
 export default function SuperAdminPage() {
   const router = useRouter();
   const [hostels, setHostels] = useState<HostelData[]>(() => getAllHostels());
@@ -37,6 +44,9 @@ export default function SuperAdminPage() {
   const [role, setRole] = useState<SuperAdminRole>('hostel_admin');
   const [hostelId, setHostelId] = useState('');
   const [showStatus, setShowStatus] = useState(false);
+  const [platformStatus, setPlatformStatus] = useState<PlatformStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusError, setStatusError] = useState('');
   const [pipelineFilter, setPipelineFilter] = useState<'all' | PipelineStatus>('all');
   const [editingHostelId, setEditingHostelId] = useState<string | null>(null);
   const [boostUpdatingHostelId, setBoostUpdatingHostelId] = useState<string | null>(null);
@@ -81,6 +91,24 @@ export default function SuperAdminPage() {
   const handleSignOut = () => {
     signOutAdmin();
     router.replace('/admin/login');
+  };
+
+  const loadPlatformStatus = async () => {
+    setStatusLoading(true);
+    setStatusError('');
+
+    try {
+      const response = await fetch('/api/admin/status', { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload?.error || payload?.message || 'Unable to load platform status.');
+      }
+      setPlatformStatus(payload as PlatformStatus);
+    } catch (error) {
+      setStatusError(error instanceof Error ? error.message : 'Unable to load platform status.');
+    } finally {
+      setStatusLoading(false);
+    }
   };
 
   const handleCreateAdmin = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -308,7 +336,11 @@ export default function SuperAdminPage() {
             <div className="mt-3 flex gap-2">
               <button
                 type="button"
-                onClick={() => setShowStatus((current) => !current)}
+                onClick={() => {
+                  const shouldShow = !showStatus;
+                  setShowStatus(shouldShow);
+                  if (shouldShow) void loadPlatformStatus();
+                }}
                 className="text-red-600 text-xs font-bold flex items-center gap-2"
               >
                 <Icon name="ServerStackIcon" size={14} /> {showStatus ? 'Hide Status' : 'View Status'}
@@ -320,11 +352,29 @@ export default function SuperAdminPage() {
         {showStatus && (
           <div className="mt-6 rounded-3xl border border-navy/10 bg-white p-5 shadow-navy-sm">
             <h2 className="text-navy font-semibold mb-3">Platform Status</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-3xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">Uptime: 99.99%</div>
-              <div className="rounded-3xl bg-teal-50 p-4 text-sm font-semibold text-teal-700">Reports queue: 4 open</div>
-              <div className="rounded-3xl bg-ochre-50 p-4 text-sm font-semibold text-ochre-700">Next sync: 12 min</div>
-            </div>
+            {statusLoading ? <p className="text-sm text-graphite">Loading platform status...</p> : null}
+            {statusError ? <p role="alert" className="text-sm text-red-600">{statusError}</p> : null}
+            {platformStatus && !statusLoading ? (
+              <>
+                <dl className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-3xl bg-emerald-50 p-4">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Hostel data</dt>
+                    <dd className="mt-1 text-sm font-semibold text-emerald-800">{platformStatus.hostelData}</dd>
+                  </div>
+                  <div className="rounded-3xl bg-teal-50 p-4">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-teal-700">Admin and report data</dt>
+                    <dd className="mt-1 text-sm font-semibold text-teal-800">{platformStatus.adminAndReportData}</dd>
+                  </div>
+                  <div className="rounded-3xl bg-ochre-50 p-4">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-ochre-700">Scheduled tasks</dt>
+                    <dd className="mt-1 text-sm font-semibold text-ochre-800">{platformStatus.scheduledTasks}</dd>
+                  </div>
+                </dl>
+                <p className="mt-3 text-xs text-graphite">
+                  Last checked: {new Date(platformStatus.checkedAt).toLocaleString()}
+                </p>
+              </>
+            ) : null}
           </div>
         )}
 

@@ -39,7 +39,7 @@ export default function PhotosTab({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <div className="rounded-3xl border border-navy/10 bg-cream p-5">
-          <p className="text-graphite text-sm mb-4">Upload a new image directly from your browser using Cloudinary unsigned uploads.</p>
+          <p className="text-graphite text-sm mb-4">Upload a new image to the configured Vercel Blob store.</p>
           <div className="space-y-4">
             <label className="block text-xs font-bold uppercase tracking-[0.24em] text-graphite">Image file</label>
             <input

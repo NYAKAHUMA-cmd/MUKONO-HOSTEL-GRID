@@ -211,7 +211,11 @@ const HostelListingsSection: React.FC = () => {
                 style={{ transitionDelay: `${i * 100 + 200}ms` }}
               >
                 {/* Image */}
-                <div className="relative aspect-[4/3] overflow-hidden">
+                <Link
+                  href={`/hostel/${hostel.id}`}
+                  aria-label={`View ${hostel.name} details`}
+                  className="relative block aspect-[4/3] overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy"
+                >
                   <AppImage
                     src={hostel.img}
                     alt={hostel.imgAlt}
@@ -245,7 +249,7 @@ const HostelListingsSection: React.FC = () => {
                       <Icon name="ArrowRightIcon" size={10} />
                     </div>
                   </div>
-                </div>
+                </Link>
 
                 {/* Info */}
                 <Link href={`/hostel/${hostel.id}`} className="block p-5">

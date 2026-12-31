@@ -13,7 +13,7 @@ export default function AdminLoginPage() {
   const [hostels, setHostels] = useState<HostelData[]>(() => getAllHostels());
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<'hostel' | 'super'>('hostel');
-  const [selectedHostelId, setSelectedHostelId] = useState<string>('');
+  const [selectedHostelId, setSelectedHostelId] = useState<string>(() => getAllHostels()[0]?.id ?? '');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -30,7 +30,9 @@ export default function AdminLoginPage() {
         const nextHostels = (await response.json()) as HostelData[];
         if (!cancelled) {
           setHostels(nextHostels);
-          setSelectedHostelId((current) => current || nextHostels[0]?.id || '');
+          setSelectedHostelId((current) =>
+            nextHostels.some((hostel) => hostel.id === current) ? current : nextHostels[0]?.id || ''
+          );
         }
       } catch {
         if (!cancelled) {
