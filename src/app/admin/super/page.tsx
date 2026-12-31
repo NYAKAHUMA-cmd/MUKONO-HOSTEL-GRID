@@ -23,7 +23,7 @@ interface AdminUser {
   id: string;
   username: string;
   role: SuperAdminRole;
-  hostelId?: string;
+  hostelId?: string | null;
 }
 
 interface PlatformStatus {
@@ -36,13 +36,10 @@ interface PlatformStatus {
 export default function SuperAdminPage() {
   const router = useRouter();
   const [hostels, setHostels] = useState<HostelData[]>(() => getAllHostels());
-  const [admins, setAdmins] = useState<AdminUser[]>([
-    { id: 'a1', username: 'superadmin', role: 'super_admin' },
-  ]);
+  const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [hostelName, setHostelName] = useState('');
   const [hostelWhatsapp, setHostelWhatsapp] = useState('');
   const [role, setRole] = useState<SuperAdminRole>('hostel_admin');
-  const [hostelId, setHostelId] = useState('');
   const [showStatus, setShowStatus] = useState(false);
   const [platformStatus, setPlatformStatus] = useState<PlatformStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -57,7 +54,12 @@ export default function SuperAdminPage() {
   const [deleteMessage, setDeleteMessage] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [formMessage, setFormMessage] = useState('');
-  const [generatedCredentials, setGeneratedCredentials] = useState<{ username: string; password: string; hostelName: string } | null>(null);
+  const [generatedCredentials, setGeneratedCredentials] = useState<{
+    username: string;
+    password: string;
+    hostelName: string;
+    role: SuperAdminRole;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,17 +73,31 @@ export default function SuperAdminPage() {
         const nextHostels = (await response.json()) as HostelData[];
         if (!cancelled) {
           setHostels(nextHostels);
-          setHostelId((current) => current || nextHostels[0]?.id || '');
         }
       } catch {
         if (!cancelled) {
           setHostels(getAllHostels());
-          setHostelId((current) => current || getAllHostels()[0]?.id || '');
+        }
+      }
+    }
+
+    async function loadAdmins() {
+      try {
+        const response = await fetch('/api/admin/users', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload?.error || 'Unable to load admin accounts.');
+        }
+        if (!cancelled) setAdmins(Array.isArray(payload) ? payload : []);
+      } catch (error) {
+        if (!cancelled) {
+          setFormMessage(error instanceof Error ? error.message : 'Unable to load admin accounts.');
         }
       }
     }
 
     void loadHostels();
+    void loadAdmins();
 
     return () => {
       cancelled = true;
@@ -116,89 +132,109 @@ export default function SuperAdminPage() {
 
     const trimmedHostelName = hostelName.trim();
     const trimmedWhatsapp = hostelWhatsapp.trim();
+    const isHostelAdmin = role === 'hostel_admin';
 
     if (!trimmedHostelName) {
-      setFormMessage('Please enter a hostel name.');
+      setFormMessage(isHostelAdmin ? 'Please enter a hostel name.' : 'Please enter an admin display name.');
       return;
     }
 
-    if (!trimmedWhatsapp) {
+    if (isHostelAdmin && !trimmedWhatsapp) {
       setFormMessage('Please enter the hostel WhatsApp/contact number.');
       return;
     }
 
-    // Basic validation: require +countrycode (e.g. +256700000000)
-    if (!/^\+\d{7,15}$/.test(trimmedWhatsapp)) {
+    if (isHostelAdmin && !/^\+\d{7,15}$/.test(trimmedWhatsapp)) {
       setFormMessage('Phone should start with + and include country code, e.g. +256700000000');
       return;
     }
 
-    // Store without leading + to match existing Supabase values (e.g. 256700...)
-    const whatsappForDb = trimmedWhatsapp.replace(/^\+/, '');
-
     const generatedUsername = generateUsername(trimmedHostelName);
     const generatedPassword = generatePassword();
+    let newHostel: HostelData | null = null;
 
     try {
-      const response = await fetch('/api/hostels', {
+      if (isHostelAdmin) {
+        const response = await fetch('/api/hostels', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: trimmedHostelName,
+            price_min: 150000,
+            price_max: 220000,
+            self_contained: false,
+            distance_from_campus_minutes: 8,
+            room_status: 'available',
+            verified: true,
+            safety: {
+              fence: true,
+              cctv: false,
+              guard: false,
+              gate_curfew: true,
+              curfew_time: '10:00 PM',
+            },
+            img: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=800&q=80',
+            imgAlt: `${trimmedHostelName} hostel listing`,
+            walkDistance: '8 min walk from UCU campus',
+            priceLabel: 'UGX 150,000',
+            priceRange: '– 220,000 / month',
+            roomType: 'Shared',
+            statusLabel: 'Rooms Available',
+            mainImage: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=1200&q=80',
+            photoGallery: [],
+            houseRules: 'No visitors after 10pm. Respect quiet hours. Keep shared spaces clean.',
+            mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=0.3476,32.9053',
+            gpsPin: '0.3476,32.9053',
+            phone: trimmedWhatsapp,
+            whatsapp: trimmedWhatsapp.replace(/^\+/, ''),
+            subscription_status: 'trial',
+            trial_start_date: new Date().toISOString().slice(0, 10),
+            subscription_expiry_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10),
+            pipeline_status: 'prospective',
+          }),
+        });
+        const hostelPayload = await response.json();
+        if (!response.ok) {
+          throw new Error(hostelPayload?.error || 'Unable to create hostel.');
+        }
+        newHostel = hostelPayload as HostelData;
+      }
+
+      const adminResponse = await fetch('/api/admin/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: trimmedHostelName,
-          price_min: 150000,
-          price_max: 220000,
-          self_contained: role === 'hostel_admin' ? false : true,
-          distance_from_campus_minutes: 8,
-          room_status: 'available',
-          verified: true,
-          safety: {
-            fence: true,
-            cctv: role === 'hostel_admin' ? false : true,
-            guard: role === 'hostel_admin' ? false : true,
-            gate_curfew: true,
-            curfew_time: '10:00 PM',
-          },
-          img: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=800&q=80',
-          imgAlt: `${trimmedHostelName} hostel listing`,
-          walkDistance: '8 min walk from UCU campus',
-          priceLabel: 'UGX 150,000',
-          priceRange: '– 220,000 / month',
-          roomType: role === 'hostel_admin' ? 'Shared' : 'Self-contained',
-          statusLabel: 'Rooms Available',
-          mainImage: 'https://images.unsplash.com/photo-1494526585095-c41746248156?w=1200&q=80',
-          photoGallery: [],
-          houseRules: 'No visitors after 10pm. Respect quiet hours. Keep shared spaces clean.',
-          mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=0.3476,32.9053',
-          gpsPin: '0.3476,32.9053',
-          phone: '+256700000000',
-          whatsapp: whatsappForDb,
-          subscription_status: 'trial',
-          trial_start_date: new Date().toISOString().slice(0, 10),
-          subscription_expiry_date: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10),
-          pipeline_status: 'prospective',
+          username: generatedUsername,
+          password: generatedPassword,
+          role,
+          hostelId: newHostel?.id,
         }),
       });
-
-      if (!response.ok) {
-        throw new Error('Unable to create hostel');
+      const adminPayload = await adminResponse.json();
+      if (!adminResponse.ok) {
+        if (newHostel) {
+          const cleanup = await fetch(`/api/hostels/${encodeURIComponent(newHostel.id)}`, { method: 'DELETE' });
+          if (!cleanup.ok) {
+            throw new Error(`${adminPayload?.error || 'Unable to create admin account.'} The new hostel could not be removed.`);
+          }
+        }
+        throw new Error(adminPayload?.error || 'Unable to create admin account.');
       }
 
-      const newHostel = (await response.json()) as HostelData;
-      const newAdmin: AdminUser = {
-        id: `a${admins.length + 1}`,
-        username: generatedUsername,
-        role,
-        hostelId: role === 'hostel_admin' ? newHostel.id : undefined,
-      };
-
-      setAdmins((current) => [...current, newAdmin]);
-      setHostels((current) => [...current, newHostel]);
-      setHostelId(role === 'hostel_admin' ? newHostel.id : (hostels[0]?.id ?? ''));
+      setAdmins((current) => [...current, adminPayload as AdminUser]);
+      if (newHostel) {
+        setHostels((current) => [...current, newHostel as HostelData]);
+      }
       setHostelName('');
-      setGeneratedCredentials({ username: generatedUsername, password: generatedPassword, hostelName: trimmedHostelName });
-      setFormMessage(`Created ${trimmedHostelName} and generated credentials.`);
-    } catch {
-      setFormMessage('Unable to create hostel right now.');
+      setHostelWhatsapp('');
+      setGeneratedCredentials({ username: generatedUsername, password: generatedPassword, hostelName: trimmedHostelName, role });
+      setFormMessage(
+        newHostel
+          ? `Created ${trimmedHostelName}, its hostel listing, and admin account.`
+          : `Created admin account for ${trimmedHostelName}.`,
+      );
+    } catch (error) {
+      setFormMessage(error instanceof Error ? error.message : 'Unable to create admin account.');
     }
   };
 
@@ -275,7 +311,6 @@ export default function SuperAdminPage() {
       }
 
       setHostels((current) => current.filter((item) => item.id !== hostel.id));
-      setHostelId((current) => (current === hostel.id ? currentHostelIdAfterRemoval(current, hostel.id) : current));
       setPendingDeleteHostelId(null);
       setDeleteMessage(`${hostel.name} was deleted successfully.`);
     } catch (error) {
@@ -283,12 +318,6 @@ export default function SuperAdminPage() {
     } finally {
       setDeletingHostelId(null);
     }
-  };
-
-  const currentHostelIdAfterRemoval = (currentId: string, removedId: string) => {
-    if (currentId !== removedId) return currentId;
-    const remainingHostel = hostels.find((item) => item.id !== removedId);
-    return remainingHostel?.id ?? '';
   };
 
   return (
@@ -310,7 +339,7 @@ export default function SuperAdminPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl p-4 border border-navy/6">
             <h3 className="text-navy font-bold text-sm mb-2">User Roles</h3>
-            <p className="text-graphite text-sm">Create and manage admin users for the platform.</p>
+            <p className="text-graphite text-sm">Create a hostel account or another super-admin account.</p>
             <div className="mt-3 flex gap-2">
               <button
                 type="button"
@@ -379,29 +408,35 @@ export default function SuperAdminPage() {
         )}
 
         <section id="add-admin" className="mt-8 rounded-[2rem] bg-white p-8 shadow-navy-sm border border-navy/10">
-          <h2 className="text-xl font-semibold text-navy mb-4">Create Admin Account</h2>
+          <h2 className="text-xl font-semibold text-navy mb-4">
+            {role === 'hostel_admin' ? 'Create Hostel & Admin Account' : 'Create Super Admin Account'}
+          </h2>
           <form onSubmit={handleCreateAdmin} className="space-y-4">
             <div>
-              <label htmlFor="hostel-name" className="text-sm font-semibold text-graphite">Hostel Name</label>
+              <label htmlFor="hostel-name" className="text-sm font-semibold text-graphite">
+                {role === 'hostel_admin' ? 'Hostel Name' : 'Admin Display Name'}
+              </label>
               <input
                 id="hostel-name"
                 value={hostelName}
                 onChange={(event) => setHostelName(event.target.value)}
                 className="mt-2 w-full rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none"
-                placeholder="e.g. Green Valley Hostel"
+                placeholder={role === 'hostel_admin' ? 'e.g. Green Valley Hostel' : 'e.g. Platform Manager'}
               />
             </div>
 
-            <div>
-              <label htmlFor="hostel-whatsapp" className="text-sm font-semibold text-graphite">Hostel WhatsApp/Contact Number</label>
-              <input
-                id="hostel-whatsapp"
-                value={hostelWhatsapp}
-                onChange={(event) => setHostelWhatsapp(event.target.value)}
-                className="mt-2 w-full rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none"
-                placeholder="e.g. +256700000000"
-              />
-            </div>
+            {role === 'hostel_admin' && (
+              <div>
+                <label htmlFor="hostel-whatsapp" className="text-sm font-semibold text-graphite">Hostel WhatsApp/Contact Number</label>
+                <input
+                  id="hostel-whatsapp"
+                  value={hostelWhatsapp}
+                  onChange={(event) => setHostelWhatsapp(event.target.value)}
+                  className="mt-2 w-full rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none"
+                  placeholder="e.g. +256700000000"
+                />
+              </div>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -428,23 +463,6 @@ export default function SuperAdminPage() {
                 </div>
               </div>
 
-              {role === 'hostel_admin' && (
-                <div>
-                  <label htmlFor="hostel-select" className="text-sm font-semibold text-graphite">Assign Hostel</label>
-                  <select
-                    id="hostel-select"
-                    value={hostelId}
-                    onChange={(event) => setHostelId(event.target.value)}
-                    className="mt-2 w-full rounded-3xl border border-navy/10 bg-cream px-4 py-3 text-sm text-navy outline-none"
-                  >
-                    {hostels.map((hostel) => (
-                      <option key={hostel.id} value={hostel.id}>
-                        {hostel.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
             </div>
 
             <button className="rounded-3xl bg-navy px-5 py-3 text-sm font-bold uppercase tracking-[0.24em] text-white transition hover:bg-navy-mid">
@@ -454,7 +472,7 @@ export default function SuperAdminPage() {
             {generatedCredentials && (
               <div className="rounded-3xl border border-teal/20 bg-teal-50 p-4 text-sm text-teal-700">
                 <p className="font-semibold">Credentials created</p>
-                <p>Hostel: {generatedCredentials.hostelName}</p>
+                <p>{generatedCredentials.role === 'hostel_admin' ? 'Hostel' : 'Account'}: {generatedCredentials.hostelName}</p>
                 <p>Username: {generatedCredentials.username}</p>
                 <p>Password: {generatedCredentials.password}</p>
               </div>

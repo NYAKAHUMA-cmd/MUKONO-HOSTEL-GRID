@@ -27,13 +27,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'Username and password are required.' }, { status: 400 });
   }
 
-  const user = findAdminUser(username);
+  const user = await findAdminUser(username);
   // Compare even when the user is unknown would leak timing; this is a demo list.
   if (!user || !(await compare(password, user.passwordHash))) {
     return NextResponse.json({ message: 'Invalid username or password.' }, { status: 401 });
   }
 
-  if (user.role === 'hostel_admin' && typeof hostelId !== 'string') {
+  const sessionHostelId = user.role === 'hostel_admin' ? user.hostelId ?? (typeof hostelId === 'string' ? hostelId : undefined) : undefined;
+  if (user.role === 'hostel_admin' && !sessionHostelId) {
     return NextResponse.json({ message: 'hostelId is required for a hostel admin.' }, { status: 400 });
   }
 
@@ -41,14 +42,14 @@ export async function POST(request: Request) {
 
   const token = createSessionToken({
     role,
-    hostelId: typeof hostelId === 'string' ? hostelId : undefined,
+    hostelId: sessionHostelId,
   });
 
   if (!token) {
     return NextResponse.json({ message: 'ADMIN_SESSION_SECRET is not configured.' }, { status: 500 });
   }
 
-  const response = NextResponse.json({ ok: true, role });
+  const response = NextResponse.json({ ok: true, role, hostelId: sessionHostelId ?? null });
   response.cookies.set({
     name: SESSION_COOKIE,
     value: token,

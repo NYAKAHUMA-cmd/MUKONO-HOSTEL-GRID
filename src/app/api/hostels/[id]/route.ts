@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { normalizeHostelRecord, mapHostelInputToSupabaseRecord, type HostelData } from '../../../../lib/hostelData';
 import { deleteStoredHostel, listStoredHostels, updateStoredHostel } from '../../../../lib/hostelStore';
-import { deleteStoredInterestsForHostel } from '../../../../lib/recordStore';
+import { deleteStoredInterestsForHostel, deleteStoredReportsForHostel } from '../../../../lib/recordStore';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { isFirebaseAdminConfigured } from '../../../../lib/firebaseConfig';
 import { deleteInterestRequestsByHostelId } from '../../../../lib/interestData';
-import { deleteReportsByHostelId } from '../../../../lib/reportData';
 import { requireAdmin, requireSuperAdmin } from '../../../../lib/requireAdmin';
 
 // Reads reflect blob storage, which changes at runtime.
@@ -186,7 +185,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
 
     await deleteStoredInterestsForHostel(id);
     deleteInterestRequestsByHostelId(id);
-    deleteReportsByHostelId(id);
+    await deleteStoredReportsForHostel(id);
 
     return NextResponse.json({ success: true, message: 'Hostel deleted successfully.' });
   }
@@ -205,7 +204,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     return NextResponse.json({ error: interestsError.message }, { status: 500 });
   }
 
-  deleteReportsByHostelId(id);
+  await deleteStoredReportsForHostel(id);
 
   const { data: deletedHostel, error: deleteError } = await supabase
     .from('hostels')

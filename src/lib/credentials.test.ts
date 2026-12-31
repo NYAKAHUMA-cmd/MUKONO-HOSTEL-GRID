@@ -21,17 +21,13 @@ describe('generateUsername', () => {
 });
 
 describe('generatePassword', () => {
-  it('always matches the expected prefix-plus-four-digits shape', () => {
+  it('generates a long hexadecimal password', () => {
     for (let i = 0; i < 50; i += 1) {
-      expect(generatePassword()).toMatch(/^mhg\d{4}$/);
+      expect(generatePassword()).toMatch(/^[a-f0-9]{32}$/);
     }
   });
 
-  it('stays inside the four-digit range', () => {
-    for (let i = 0; i < 200; i += 1) {
-      const digits = Number(generatePassword().slice(3));
-      expect(digits).toBeGreaterThanOrEqual(1000);
-      expect(digits).toBeLessThanOrEqual(9999);
-    }
+  it('generates distinct passwords across repeated calls', () => {
+    expect(generatePassword()).not.toBe(generatePassword());
   });
 });

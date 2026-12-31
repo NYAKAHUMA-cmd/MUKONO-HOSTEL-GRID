@@ -62,6 +62,7 @@ export default function AdminLoginPage() {
     }
 
     let role: 'hostel_admin' | 'super_admin';
+    let sessionHostelId: string | undefined;
 
     try {
       const response = await fetch('/api/admin/session', {
@@ -70,7 +71,11 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ username, password, hostelId: selectedHostelId }),
       });
 
-      const body = (await response.json().catch(() => ({}))) as { message?: string; role?: 'hostel_admin' | 'super_admin' };
+      const body = (await response.json().catch(() => ({}))) as {
+        message?: string;
+        role?: 'hostel_admin' | 'super_admin';
+        hostelId?: string | null;
+      };
 
       if (!response.ok || !body.role) {
         setErrorMessage(body.message || 'Could not start a session.');
@@ -78,12 +83,13 @@ export default function AdminLoginPage() {
       }
 
       role = body.role;
+      sessionHostelId = body.hostelId ?? undefined;
     } catch {
       setErrorMessage('Could not reach the server to start a session.');
       return;
     }
 
-    signInAdmin(role, selectedHostelId);
+    signInAdmin(role, sessionHostelId ?? selectedHostelId);
     router.replace(role === 'super_admin' ? '/admin/super' : '/admin/dashboard');
   };
 

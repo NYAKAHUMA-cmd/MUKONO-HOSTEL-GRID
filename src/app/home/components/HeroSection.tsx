@@ -7,14 +7,14 @@ import AppImage from '../../../components/ui/AppImage';
 
 interface SearchFilters {
   priceMax: string;
-  selfContained: boolean;
+  roomType: 'any' | 'self' | 'shared';
   distanceMax: string;
 }
 
 const HeroSection: React.FC = () => {
   const [filters, setFilters] = useState<SearchFilters>({
     priceMax: '',
-    selfContained: false,
+    roomType: 'any',
     distanceMax: '',
   });
   const router = useRouter();
@@ -22,7 +22,8 @@ const HeroSection: React.FC = () => {
   const handleSearch = () => {
     const params = new URLSearchParams();
     if (filters.priceMax) params.set('priceMax', filters.priceMax);
-    if (filters.selfContained) params.set('selfContained', 'true');
+    if (filters.roomType === 'self') params.set('selfContained', 'true');
+    if (filters.roomType === 'shared') params.set('filter', 'Shared');
     if (filters.distanceMax) params.set('distanceMax', filters.distanceMax);
 
     const url = `/home${params.toString() ? `?${params.toString()}` : ''}#listings`;
@@ -114,8 +115,8 @@ const HeroSection: React.FC = () => {
                   Room Type
                 </label>
                 <select
-                  value={filters.selfContained ? 'self' : 'any'}
-                  onChange={(e) => setFilters((f) => ({ ...f, selfContained: e.target.value === 'self' }))}
+                  value={filters.roomType}
+                  onChange={(e) => setFilters((f) => ({ ...f, roomType: e.target.value as SearchFilters['roomType'] }))}
                   className="w-full bg-transparent border-none outline-none text-navy text-sm font-medium font-sans appearance-none cursor-pointer"
                   aria-label="Select room type"
                 >

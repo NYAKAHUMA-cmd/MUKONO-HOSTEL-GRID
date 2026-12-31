@@ -116,9 +116,11 @@ bcrypt digest, then sets an HMAC-signed, `httpOnly`, `SameSite=Lax` cookie
 `requireSuperAdmin`, and `AdminGuard` gates admin pages on the server session rather than on
 stored client state.
 
-Two demo accounts are served from `src/lib/adminUsers.ts` in place of a `users` table:
-`super` / `super123` (super admin) and `hostel` / `hostel123` (hostel admin, pick a hostel to
-manage). The digests are real bcrypt; only the storage is hard-coded.
+Two demo accounts are built in: `super` / `super123` (super admin) and `hostel` / `hostel123`
+(hostel admin, pick a hostel to manage). Admin accounts created in the super-admin portal are
+stored as encrypted account documents in Vercel Blob, with bcrypt password hashes; without Blob
+configuration they remain in memory until the server restarts. Newly created hostel admins are
+pinned to their assigned hostel in the signed session.
 
 The rules live in `src/lib/adminPolicy.ts` as pure functions and are unit-tested there — a hostel
 admin is pinned to its own `hostelId` whatever the request says.
@@ -182,13 +184,11 @@ contributors under CC BY-SA 4.0.
 
 Honest edge of the current state — each is a deliberate scope line, not an oversight:
 
-- **Users are a hard-coded list.** `adminUsers.ts` stands in for a `users` table, so accounts
-  cannot be added without a redeploy and there is no password reset. The bcrypt comparison
-  itself is real.
-- **Generated credentials are weak.** `generatePassword()` is `mhg` plus four digits from
-  `Math.random()`, i.e. 9,000 possibilities and not cryptographically secure.
-- **Interest requests and reports** are held in in-memory module state when Supabase is not
-  configured, so they do not survive a restart.
+- **Demo users are hard-coded.** The two sample accounts remain constants; there is no password
+  reset or account editing/deletion workflow. Accounts created in the portal are stored in Blob,
+  or in memory for local runs without Blob.
+- **Interest requests, reports and created admin accounts** use in-memory storage when Blob is
+  not configured, so they do not survive a restart.
 - **Documents are append-only.** Each write adds a new timestamped blob and reads resolve the
   newest, which avoids the stale read an overwrite gives on the CDN. Old versions are not deleted,
   so storage grows with edit count — trivial here, but it needs a prune eventually.

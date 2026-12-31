@@ -44,11 +44,12 @@ is unset.
 hostel admin is pinned to its own `hostelId` is then testable without a request, and route files
 stay thin.
 
-## Users hard-coded, passwords hashed
+## Demo users hard-coded, created users hashed
 
-`adminUsers.ts` is a stand-in for a `users` table. The digests are real bcrypt, so the comparison
-path is the production one; only the storage is a constant list. Replacing it means a table plus a
-seed script, not a rewrite of the login flow.
+The two demo accounts remain constants, while accounts created by the super-admin portal are
+stored as encrypted documents with bcrypt password hashes. The login path uses the same bcrypt
+comparison for both. Local runs without Blob use in-memory storage, so newly created accounts do
+not survive a server restart.
 
 ## Image URLs, not blobs
 

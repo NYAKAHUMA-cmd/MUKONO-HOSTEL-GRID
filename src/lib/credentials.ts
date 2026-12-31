@@ -7,10 +7,8 @@ export function generateUsername(hostelName: string): string {
   return normalized ? `${normalized}_admin` : 'hostel_admin';
 }
 
-/**
- * Generates a starter password for a newly created hostel admin.
- * Note: Math.random is not cryptographically secure and the space is 4 digits.
- */
 export function generatePassword(): string {
-  return `mhg${Math.floor(1000 + Math.random() * 9000)}`;
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }

@@ -80,4 +80,26 @@ export async function listStoredReports(): Promise<StoredReport[]> {
   return [...stored].sort(byNewest);
 }
 
+export async function setStoredReportResolved(id: string, resolved: boolean): Promise<StoredReport | null> {
+  const stored = ((await documents.reports.read()) as StoredReport[] | null) ?? [];
+  const index = stored.findIndex((item) => item.id === id);
+  if (index === -1) return null;
+  stored[index] = { ...stored[index], resolved };
+  await documents.reports.write(stored);
+  return stored[index];
+}
+
+export async function deleteStoredReport(id: string): Promise<boolean> {
+  const stored = ((await documents.reports.read()) as StoredReport[] | null) ?? [];
+  const next = stored.filter((item) => item.id !== id);
+  if (next.length === stored.length) return false;
+  await documents.reports.write(next);
+  return true;
+}
+
+export async function deleteStoredReportsForHostel(hostelId: string): Promise<void> {
+  const stored = ((await documents.reports.read()) as StoredReport[] | null) ?? [];
+  await documents.reports.write(stored.filter((item) => item.hostel_id !== hostelId));
+}
+
 export type { ReportItem };

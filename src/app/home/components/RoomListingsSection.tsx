@@ -309,18 +309,6 @@ const HostelListingsSection: React.FC = () => {
           </div>
         )}
 
-        {!loading && !error && filtered.length === 0 && (
-          <div className="text-center py-20">
-            <Icon name="MagnifyingGlassIcon" size={40} className="text-graphite-faint mx-auto mb-4" />
-            <p className="text-graphite font-medium">No hostels match your filters.</p>
-            <button
-              onClick={() => setActiveFilter('All')}
-              className="mt-4 text-ochre text-sm font-bold hover:underline"
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
       </div>
     </section>
   );
