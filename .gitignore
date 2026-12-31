@@ -38,3 +38,6 @@ turbo/
 .env.local
 .vercel
 .env*
+
+# local interview notes
+docs/INTERVIEW-PREP.md
